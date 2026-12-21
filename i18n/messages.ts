@@ -9,6 +9,8 @@ const en = {
   'nav.settings': 'Settings',
   'nav.admin': 'Admin',
   'nav.logout': 'Logout',
+  'nav.logoutConfirm': 'Do you want to log out?',
+  'nav.logoutConfirmAction': 'Log out',
 
   'auth.beta': 'Setlist Maker v0.1.0',
   'auth.loginTitle': 'Log in',
@@ -228,6 +230,8 @@ const ja: Record<MessageKey, string> = {
   'nav.settings': '設定',
   'nav.admin': '管理',
   'nav.logout': 'ログアウト',
+  'nav.logoutConfirm': 'ログアウトしますか？',
+  'nav.logoutConfirmAction': 'ログアウト',
 
   'auth.beta': 'Setlist Maker v0.1.0',
   'auth.loginTitle': 'ログイン',

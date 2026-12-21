@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useEffect } from 'react'
+import { FiX } from 'react-icons/fi'
 import { useLocale } from '@/contexts/LocaleContext'
 
 interface ModalProps {
@@ -21,29 +22,44 @@ export const Modal: React.FC<ModalProps> = ({
   const { t } = useLocale()
 
   useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) {
+        onClose()
+      }
+    }
+
     if (isOpen) {
+      document.addEventListener('keydown', handleEscape)
       document.body.style.overflow = 'hidden'
     } else {
       document.body.style.overflow = 'unset'
     }
 
     return () => {
+      document.removeEventListener('keydown', handleEscape)
       document.body.style.overflow = 'unset'
     }
-  }, [isOpen])
+  }, [isOpen, onClose])
 
   if (!isOpen) return null
 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        {title && <h2 className="modal-title">{title}</h2>}
+        <div className="modal-header">
+          {title ? <h2 className="modal-title">{title}</h2> : <span />}
+          {showCloseButton && (
+            <button
+              type="button"
+              className="modal-close"
+              onClick={onClose}
+              aria-label={t('common.close')}
+            >
+              <FiX size={24} />
+            </button>
+          )}
+        </div>
         <div className="modal-body">{children}</div>
-        {showCloseButton && (
-          <button className="modal-close-button" onClick={onClose}>
-            {t('common.close')}
-          </button>
-        )}
       </div>
     </div>
   )
