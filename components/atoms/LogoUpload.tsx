@@ -1,5 +1,3 @@
-'use client'
-
 import React, { useState, useRef, useEffect } from 'react'
 import { Button } from '@/components/atoms/Button'
 import { FaTrashAlt } from 'react-icons/fa'

@@ -1,5 +1,3 @@
-'use client'
-
 import { useLocale } from '@/contexts/LocaleContext'
 import type { Locale } from '@/i18n/types'
 

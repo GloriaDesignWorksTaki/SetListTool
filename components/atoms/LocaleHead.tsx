@@ -1,5 +1,3 @@
-'use client'
-
 import Head from 'next/head'
 import { useLocale } from '@/contexts/LocaleContext'
 import type { MessageKey } from '@/i18n/messages'

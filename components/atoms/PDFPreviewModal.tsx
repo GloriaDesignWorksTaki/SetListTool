@@ -1,5 +1,3 @@
-'use client'
-
 import React, { useEffect } from 'react'
 import { FiX, FiDownload } from 'react-icons/fi'
 

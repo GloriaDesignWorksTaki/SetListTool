@@ -1,5 +1,3 @@
-'use client'
-
 import Link from 'next/link'
 import { LocaleHead } from '@/components/atoms/LocaleHead'
 import { PrivacyPolicyContent } from '@/components/molecules/PrivacyPolicyContent'

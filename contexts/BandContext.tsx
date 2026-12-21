@@ -1,5 +1,3 @@
-'use client'
-
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { bandService } from '@/services/bandService'

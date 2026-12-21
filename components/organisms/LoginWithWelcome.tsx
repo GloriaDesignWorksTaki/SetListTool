@@ -1,5 +1,3 @@
-'use client'
-
 import { useEffect, useState } from 'react'
 import Auth from './Auth'
 import type { MessageKey } from '@/i18n/messages'

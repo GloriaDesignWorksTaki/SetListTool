@@ -1,5 +1,3 @@
-"use client"
-
 import React, { memo, useState } from "react"
 import { useSortable } from "@dnd-kit/sortable"
 import { FiTrash2, FiPlus, FiEdit2, FiCheck, FiX } from "react-icons/fi"

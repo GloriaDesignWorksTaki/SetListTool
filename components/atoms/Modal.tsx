@@ -1,5 +1,3 @@
-"use client"
-
 import React, { useEffect } from 'react'
 import { FiX } from 'react-icons/fi'
 import { useLocale } from '@/contexts/LocaleContext'

@@ -1,5 +1,3 @@
-"use client"
-
 import React from 'react'
 import { Modal } from '@/components/atoms/Modal'
 import { PrivacyPolicyContent } from '@/components/molecules/PrivacyPolicyContent'
