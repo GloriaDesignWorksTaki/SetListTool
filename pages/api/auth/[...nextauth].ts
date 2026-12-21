@@ -70,10 +70,18 @@ export const authOptions: NextAuthOptions = {
           throw new Error(AUTH_ERRORS.invalidCredentials)
         }
 
+        const meta = data.user.user_metadata as {
+          name?: string
+          band_name?: string
+          genre?: string | null
+        } | undefined
+
         return {
           id: data.user.id,
           email: data.user.email,
-          name: data.user.user_metadata?.name || data.user.email,
+          name: meta?.name || meta?.band_name || data.user.email,
+          bandName: typeof meta?.band_name === "string" ? meta.band_name : null,
+          genre: typeof meta?.genre === "string" ? meta.genre : null,
           accessToken: data.session.access_token,
           refreshToken: data.session.refresh_token,
           accessTokenExpiresAt:
@@ -92,6 +100,8 @@ export const authOptions: NextAuthOptions = {
         token.refreshToken = user.refreshToken;
         token.accessTokenExpiresAt =
           user.accessTokenExpiresAt ?? getJwtExpiryMs(user.accessToken);
+        token.bandName = user.bandName ?? null;
+        token.genre = user.genre ?? null;
         token.error = undefined;
         return token;
       }
@@ -132,6 +142,8 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }) {
       if (token) {
         session.user.id = token.id as string;
+        session.user.bandName = (token.bandName as string | null | undefined) ?? null;
+        session.user.genre = (token.genre as string | null | undefined) ?? null;
         session.accessToken = token.accessToken as string | undefined;
         // setSession 用に必要。JWT は httpOnly クッキー内、session API 経由でのみ露出
         session.refreshToken = token.refreshToken as string | undefined;

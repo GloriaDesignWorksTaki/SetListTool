@@ -3,12 +3,14 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/router'
 import { signOut, useSession } from 'next-auth/react'
-import Head from 'next/head'
 import { useBand } from '@/contexts/BandContext'
 import { LogoUpload } from '@/components/atoms/LogoUpload'
 import { Button } from '@/components/atoms/Button'
 import { Toast } from '@/components/atoms/Toast'
+import { LocaleHead } from '@/components/atoms/LocaleHead'
+import { LoadingSpinner } from '@/components/atoms/LoadingSpinner'
 import { useToast } from '@/hooks/useToast'
+import { useLocale } from '@/contexts/LocaleContext'
 import { bandService } from '@/services/bandService'
 import { logger } from '@/utils/logger'
 import { FiSave, FiTrash2 } from 'react-icons/fi'
@@ -20,6 +22,7 @@ export default function Settings() {
   const [deleting, setDeleting] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState('')
   const router = useRouter()
+  const { t } = useLocale()
   const { data: session, status } = useSession()
   const {
     bandId,
@@ -52,7 +55,7 @@ export default function Settings() {
       setLoading(true)
 
       if (!session?.user?.id) {
-        showToast('ログインが必要です')
+        showToast(t('settings.toast.loginRequired'))
         router.push('/login')
         return
       }
@@ -69,7 +72,8 @@ export default function Settings() {
         const created = await bandService.create(
           session.user.id,
           bandName,
-          logoUrlForSave || undefined
+          logoUrlForSave || undefined,
+          session.user.genre || undefined
         )
         currentBandId = created.id
         setBandId(created.id)
@@ -79,11 +83,11 @@ export default function Settings() {
       setLogoUrl(nextLogo)
       setGlobalLogoUrl(nextLogo)
       setGlobalBandName(bandName || 'No Band Name')
-      showToast(currentBandId && bandId ? '設定を更新しました' : 'バンド名を保存しました')
+      showToast(currentBandId && bandId ? t('settings.toast.updated') : t('settings.toast.bandSaved'))
       await refetch()
     } catch (error) {
       logger.error('設定の保存に失敗しました:', error)
-      showToast('設定の保存に失敗しました')
+      showToast(t('settings.toast.saveFailed'))
     } finally {
       setLoading(false)
     }
@@ -123,13 +127,11 @@ export default function Settings() {
 
   const handleDeleteAccount = async () => {
     if (deleteConfirm !== 'DELETE') {
-      showToast('Type DELETE to confirm')
+      showToast(t('settings.toast.typeDelete'))
       return
     }
 
-    const ok = window.confirm(
-      'Are you sure you want to delete your account? Your band, songs, and setlists cannot be restored.'
-    )
+    const ok = window.confirm(t('settings.toast.deleteConfirm'))
     if (!ok) return
 
     setDeleting(true)
@@ -141,7 +143,7 @@ export default function Settings() {
       })
       const data = (await response.json()) as { ok?: boolean; error?: string }
       if (!response.ok || !data.ok) {
-        throw new Error(data.error || 'Failed to delete account')
+        throw new Error(data.error || t('settings.toast.deleteFailed'))
       }
 
       clearLocalCaches()
@@ -149,82 +151,89 @@ export default function Settings() {
       router.push('/login')
     } catch (error) {
       logger.error('Account deletion error:', error)
-      showToast(error instanceof Error ? error.message : 'Failed to delete account')
+      showToast(error instanceof Error ? error.message : t('settings.toast.deleteFailed'))
     } finally {
       setDeleting(false)
     }
   }
 
+  if (status === 'loading' || bandLoading) {
+    return (
+      <main>
+        <div className="setlistLoading">
+          <LoadingSpinner size="large" />
+          <p>{t('common.loading')}</p>
+        </div>
+      </main>
+    )
+  }
+
   return (
     <>
-    <main>
-      <Head>
-        <title>Settings | Setlist Maker</title>
-        <meta name="description" content="Setlist Maker is a tool to create setlists and export them as PDFs." />
-        <link rel="icon" href="favicon.ico" />
-      </Head>
-      <Toast
-        message={toastMessage}
-        isVisible={isToastVisible}
-        onClose={hideToast}
-      />
-      <section>
-        <div className="wrapper">
-          <div className="block">
-            <h2>Band Name</h2>
-            <input
-              id="bandName"
-              type="text"
-              value={bandName}
-              onChange={(e) => setBandName(e.target.value)}
-              className="input"
-              placeholder="Enter Band Name"
-              disabled={loading || deleting}
-            />
-          </div>
-          <div className="block">
-            <LogoUpload
-              onLogoUpload={(url) => {
-                setLogoUrl(url)
-                void handleUpdateBandNameWithLogo(url)
-              }}
-              currentLogo={logoUrl && logoUrl.trim() !== '' ? logoUrl : undefined}
-            />
-          </div>
-          <div className="block">
-            <Button
-              className="submitButton"
-              onClick={handleUpdateBandName}
-              text={loading ? 'Saving...' : 'Update'}
-              icon={<FiSave />}
-              disabled={loading || deleting}
-            />
-          </div>
+      <main>
+        <LocaleHead titleKey="meta.settingsTitle" descriptionKey="meta.settingsDescription" />
+        <Toast
+          message={toastMessage}
+          isVisible={isToastVisible}
+          onClose={hideToast}
+        />
+        <section>
+          <div className="wrapper">
+            <div className="block">
+              <h2>{t('settings.bandName')}</h2>
+              <input
+                id="bandName"
+                type="text"
+                value={bandName}
+                onChange={(e) => setBandName(e.target.value)}
+                className="input"
+                placeholder={t('settings.bandNamePlaceholder')}
+                disabled={loading || deleting}
+              />
+            </div>
+            <div className="block">
+              <LogoUpload
+                onLogoUpload={(url) => {
+                  setLogoUrl(url)
+                  void handleUpdateBandNameWithLogo(url)
+                }}
+                currentLogo={logoUrl && logoUrl.trim() !== '' ? logoUrl : undefined}
+              />
+            </div>
+            <div className="block">
+              <Button
+                className="submitButton"
+                onClick={handleUpdateBandName}
+                text={loading ? t('common.saving') : t('settings.update')}
+                icon={<FiSave />}
+                disabled={loading || deleting}
+              />
+            </div>
 
-          <div className="block dangerZone">
-            <h2>Delete Account</h2>
-            <p className="desc">
-              Deleting your account will also remove your band, songs, and setlists. This cannot be undone.
-            </p>
-            <input
-              type="text"
-              className="input"
-              value={deleteConfirm}
-              onChange={(e) => setDeleteConfirm(e.target.value)}
-              placeholder='Type DELETE to confirm'
-              disabled={deleting}
-            />
-            <Button
-              className="submitButton secondary"
-              onClick={() => void handleDeleteAccount()}
-              text={deleting ? 'Deleting...' : 'Delete Account'}
-              icon={<FiTrash2 />}
-              disabled={deleting || deleteConfirm !== 'DELETE'}
-            />
+            <div className="block dangerZone">
+              <h2>{t('settings.deleteAccount')}</h2>
+              <p className="desc">
+                {t('settings.deleteDesc')}
+              </p>
+              <input
+                type="text"
+                className="input"
+                value={deleteConfirm}
+                onChange={(e) => setDeleteConfirm(e.target.value)}
+                placeholder={t('settings.deleteConfirmPlaceholder')}
+                disabled={deleting}
+              />
+              <Button
+                className="submitButton secondary"
+                onClick={() => void handleDeleteAccount()}
+                text={deleting ? t('settings.deleting') : t('settings.deleteAccount')}
+                icon={<FiTrash2 />}
+                disabled={deleting || deleteConfirm !== 'DELETE'}
+              />
+            </div>
           </div>
-        </div>
-      </section>
-    </main>
+        </section>
+      </main>
     </>
   )
 }

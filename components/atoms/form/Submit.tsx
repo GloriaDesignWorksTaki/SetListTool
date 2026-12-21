@@ -1,4 +1,5 @@
 import React from "react";
+import { useLocale } from "@/contexts/LocaleContext";
 
 type SubmitProps = {
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
@@ -9,6 +10,8 @@ type SubmitProps = {
 };
 
 const SubmitButton: React.FC<SubmitProps> = ({ onClick, text, icon, loading = false, disabled = false }) => {
+  const { t } = useLocale();
+
   return (
     <button
       className={`submitButton ${loading ? 'loading' : ''}`}
@@ -16,7 +19,7 @@ const SubmitButton: React.FC<SubmitProps> = ({ onClick, text, icon, loading = fa
       disabled={disabled || loading}
     >
       {!loading && icon}
-      <span>{loading ? '処理中...' : text}</span>
+      <span>{loading ? t('auth.processing') : text}</span>
     </button>
   );
 };

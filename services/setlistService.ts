@@ -33,8 +33,8 @@ export const setlistService = {
         code?: string
       }
 
-      if (response.status === 503 || data.code === 'missing_table') {
-        logger.error('setlists テーブル未作成。マイグレーションを実行してください。', data)
+      // テーブル未作成時はローカル保存のみ（コンソールは汚さない）
+      if (data.code === 'missing_table') {
         return null
       }
 
@@ -56,7 +56,7 @@ export const setlistService = {
     }
   },
 
-  async upsert(bandId: string, userId: string, payload: SetlistPayload): Promise<void> {
+  async upsert(bandId: string, userId: string, payload: SetlistPayload): Promise<boolean> {
     // userId は API 側でも session から検証する
     try {
       const response = await fetch('/api/setlist', {
@@ -77,23 +77,24 @@ export const setlistService = {
         code?: string
       }
 
-      if (response.status === 503 || data.code === 'missing_table') {
-        logger.error('setlists テーブル未作成。マイグレーションを実行してください。', data)
-        return
+      // テーブル未作成時はローカル保存のみ（エラー扱いにしない）
+      if (data.code === 'missing_table') {
+        return true
       }
 
       if (!response.ok) {
-        // UI を落とさない。sessionStorage には既に保存済み
         logger.error('セットリスト保存失敗:', {
           status: response.status,
           error: data.error || 'unknown',
           code: data.code,
         })
-        return
+        return false
       }
+
+      return true
     } catch (error) {
       logger.error('セットリスト保存エラー:', error)
-      // throw しない（操作自体はローカルに残す）
+      return false
     }
   },
 }

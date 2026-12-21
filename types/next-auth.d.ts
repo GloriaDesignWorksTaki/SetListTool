@@ -7,6 +7,10 @@ declare module "next-auth" {
       email?: string | null
       name?: string | null
       image?: string | null
+      /** サインアップ時に user_metadata へ保存したバンド名 */
+      bandName?: string | null
+      /** サインアップ時に user_metadata へ保存したジャンル */
+      genre?: string | null
     }
     accessToken?: string
     refreshToken?: string
@@ -22,6 +26,8 @@ declare module "next-auth" {
     accessToken?: string
     refreshToken?: string
     accessTokenExpiresAt?: number
+    bandName?: string | null
+    genre?: string | null
   }
 }
 
@@ -32,5 +38,7 @@ declare module "next-auth/jwt" {
     refreshToken?: string
     accessTokenExpiresAt?: number
     error?: string
+    bandName?: string | null
+    genre?: string | null
   }
 }

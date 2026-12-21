@@ -12,6 +12,9 @@ interface UseSetlistReturn {
   venue: string
   eventTitle: string
   loading: boolean
+  /** DB 同期失敗時に true。表示後 clearPersistError で戻す */
+  persistError: boolean
+  clearPersistError: () => void
   setDate: (value: string) => void
   setVenue: (value: string) => void
   setEventTitle: (value: string) => void
@@ -50,6 +53,7 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
   const [venue, setVenueState] = useState('')
   const [eventTitle, setEventTitleState] = useState('')
   const [loading, setLoading] = useState(true)
+  const [persistError, setPersistError] = useState(false)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const stateRef = useRef({ setlist, date, venue, eventTitle })
   /** ユーザー編集中は in-flight load による上書きを防ぐ */
@@ -87,15 +91,23 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
 
   const writeDb = useCallback(
     async (payload: CachedSetlist, targetBandId: string, targetUserId: string) => {
-      await setlistService.upsert(targetBandId, targetUserId, {
+      const ok = await setlistService.upsert(targetBandId, targetUserId, {
         items: payload.items,
         eventDate: payload.date,
         venue: payload.venue,
         eventTitle: payload.eventTitle,
       })
+      if (!ok) {
+        setPersistError(true)
+        throw new Error('setlist persist failed')
+      }
     },
     []
   )
+
+  const clearPersistError = useCallback(() => {
+    setPersistError(false)
+  }, [])
 
   /** debounce タイマーを止め、保留中の DB 書き込みを即時実行 */
   const flushPending = useCallback(() => {
@@ -440,6 +452,8 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
     venue,
     eventTitle,
     loading,
+    persistError,
+    clearPersistError,
     setDate,
     setVenue,
     setEventTitle,

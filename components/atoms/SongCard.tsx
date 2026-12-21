@@ -4,6 +4,7 @@ import React, { memo, useState } from "react"
 import { useSortable } from "@dnd-kit/sortable"
 import { FiTrash2, FiPlus, FiEdit2, FiCheck, FiX } from "react-icons/fi"
 import { Button } from "@/components/atoms/Button"
+import { useLocale } from "@/contexts/LocaleContext"
 
 type SongCardProps = {
   id: string
@@ -20,6 +21,7 @@ type SongCardProps = {
 
 const SongCard: React.FC<SongCardProps> = memo(
   ({ song, onDelete, onUpdate, onAddToSetlist, isInSetlist, buttonLabel, id, index, showIndex }) => {
+    const { t } = useLocale()
     const { attributes, listeners, setNodeRef, isDragging } = useSortable({
       id,
       disabled: !isInSetlist,
@@ -97,14 +99,14 @@ const SongCard: React.FC<SongCardProps> = memo(
                 <Button
                   onClick={() => void saveEdit()}
                   className="AddToSetlistButton"
-                  text="Save"
+                  text={t("common.save")}
                   icon={<FiCheck />}
                   disabled={saving}
                 />
                 <Button
                   onClick={cancelEdit}
                   className="songCardDelete secondary"
-                  text="Cancel"
+                  text={t("common.cancel")}
                   icon={<FiX />}
                   disabled={saving}
                 />
@@ -115,7 +117,7 @@ const SongCard: React.FC<SongCardProps> = memo(
                   <Button
                     onClick={startEdit}
                     className="songCardEdit"
-                    text="Edit"
+                    text={t("common.edit")}
                     icon={<FiEdit2 />}
                   />
                 )}
@@ -123,7 +125,7 @@ const SongCard: React.FC<SongCardProps> = memo(
                   <Button
                     onClick={() => onDelete(id)}
                     className="songCardDelete secondary"
-                    text="Delete"
+                    text={t("common.delete")}
                     icon={<FiTrash2 />}
                   />
                 )}

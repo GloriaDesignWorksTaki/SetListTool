@@ -16,7 +16,10 @@ interface BandContextType {
   setLogoUrl: (url: string) => void
   setBandId: (id: string | null) => void
   refetch: () => Promise<void>
-  /** バンドが無ければ作成し、bandId を返す */
+  /**
+   * バンドが無ければ作成し、bandId を返す。
+   * 名前未指定時はサインアップ metadata → 既存表示名 → My Band の順。
+   */
   ensureBand: (defaultBandName?: string) => Promise<string | null>
 }
 
@@ -109,13 +112,21 @@ export const BandProvider: React.FC<{ children: React.ReactNode }> = ({ children
   )
 
   const ensureBand = useCallback(
-    async (defaultBandName = 'My Band') => {
+    async (defaultBandName?: string) => {
       if (bandId) {
         return bandId
       }
       if (!userId) {
         return null
       }
+
+      const metaName = session?.user?.bandName?.trim() || ''
+      const metaGenre = session?.user?.genre?.trim() || ''
+      const resolvedName =
+        (defaultBandName && defaultBandName.trim()) ||
+        metaName ||
+        (bandName && bandName.trim()) ||
+        'My Band'
 
       try {
         const existing = await bandService.getBandByUserId(userId)
@@ -124,7 +135,12 @@ export const BandProvider: React.FC<{ children: React.ReactNode }> = ({ children
           return existing.id
         }
 
-        const created = await bandService.create(userId, defaultBandName)
+        const created = await bandService.create(
+          userId,
+          resolvedName,
+          undefined,
+          metaGenre || undefined
+        )
         applyBand(created)
         return created.id
       } catch (err) {
@@ -134,7 +150,7 @@ export const BandProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return null
       }
     },
-    [bandId, userId, applyBand]
+    [bandId, userId, applyBand, session?.user?.bandName, session?.user?.genre, bandName]
   )
 
   const value = useMemo(

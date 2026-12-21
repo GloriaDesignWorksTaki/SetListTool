@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { Button } from '@/components/atoms/Button'
 import { FaTrashAlt } from 'react-icons/fa'
+import { useLocale } from '@/contexts/LocaleContext'
 
 interface LogoUploadProps {
   onLogoUpload: (logoUrl: string) => void
@@ -10,6 +11,7 @@ interface LogoUploadProps {
 }
 
 export const LogoUpload: React.FC<LogoUploadProps> = ({ onLogoUpload, currentLogo }) => {
+  const { t } = useLocale()
   const [isDragging, setIsDragging] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -26,7 +28,7 @@ export const LogoUpload: React.FC<LogoUploadProps> = ({ onLogoUpload, currentLog
     if (file && file.type.startsWith('image/')) {
       const maxSize = 500 * 1024
       if (file.size > maxSize) {
-        alert('ファイルサイズが大きすぎます。500KB以下のファイルを選択してください。')
+        alert(t('logo.tooLarge'))
         return
       }
 
@@ -38,7 +40,7 @@ export const LogoUpload: React.FC<LogoUploadProps> = ({ onLogoUpload, currentLog
       }
       reader.readAsDataURL(file)
     } else {
-      alert('画像ファイルを選択してください。')
+      alert(t('logo.notImage'))
     }
   }
 
@@ -55,7 +57,7 @@ export const LogoUpload: React.FC<LogoUploadProps> = ({ onLogoUpload, currentLog
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault()
     setIsDragging(false)
-    
+
     const files = e.dataTransfer.files
     if (files.length > 0) {
       handleFileSelect(files[0])
@@ -80,10 +82,10 @@ export const LogoUpload: React.FC<LogoUploadProps> = ({ onLogoUpload, currentLog
 
   return (
     <div className="logoUpload">
-      <h3>Band Logo</h3>
+      <h3>{t('logo.title')}</h3>
       <div className="desc">
-        <p>Setlist background is default black.</p>
-        <p>We recommend uploading a white logo.</p>
+        <p>{t('logo.hint1')}</p>
+        <p>{t('logo.hint2')}</p>
       </div>
       <div
         className={`logoUploadArea ${isDragging ? 'dragging' : ''} ${previewUrl ? 'hasLogo' : ''}`}
@@ -94,17 +96,22 @@ export const LogoUpload: React.FC<LogoUploadProps> = ({ onLogoUpload, currentLog
       >
         {previewUrl ? (
           <div className="logoPreview">
-            <img src={previewUrl} alt="Band Logo" />
+            <img src={previewUrl} alt={t('logo.title')} />
           </div>
         ) : (
           <div className="logoUploadPlaceholder">
-            <p>Click or Drag & Drop to upload logo</p>
-            <p className="uploadHint">PNG, JPG, SVG supported (max 500KB)</p>
+            <p>{t('logo.placeholder')}</p>
+            <p className="uploadHint">{t('logo.formats')}</p>
           </div>
         )}
       </div>
       {previewUrl && (
-        <Button className="removeLogoButton submitButton secondary" onClick={handleRemoveLogo} text="Remove Logo" icon={<FaTrashAlt />} />
+        <Button
+          className="removeLogoButton submitButton secondary"
+          onClick={handleRemoveLogo}
+          text={t('logo.remove')}
+          icon={<FaTrashAlt />}
+        />
       )}
       <input
         ref={fileInputRef}
@@ -115,4 +122,4 @@ export const LogoUpload: React.FC<LogoUploadProps> = ({ onLogoUpload, currentLog
       />
     </div>
   )
-} 
+}
