@@ -19,7 +19,7 @@ interface UseBandIdReturn {
  * BandContext 経由でバンドIDを取得する（重複 fetch なし）
  */
 export const useBandId = (options: UseBandIdOptions = {}): UseBandIdReturn => {
-  const { createIfNotExists = false, defaultBandName = 'My Band' } = options
+  const { createIfNotExists = false, defaultBandName } = options
   const { bandId, loading, error, refetch, ensureBand } = useBand()
   const [ensuring, setEnsuring] = useState(false)
 
@@ -30,6 +30,7 @@ export const useBandId = (options: UseBandIdOptions = {}): UseBandIdReturn => {
 
     let cancelled = false
     setEnsuring(true)
+    // defaultBandName 未指定時は BandContext 側で metadata → My Band を解決
     void ensureBand(defaultBandName).finally(() => {
       if (!cancelled) {
         setEnsuring(false)
