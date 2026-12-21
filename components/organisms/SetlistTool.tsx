@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { DndContext, TouchSensor, MouseSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useBand } from "@/contexts/BandContext";
@@ -11,6 +12,7 @@ import Input from "@/components/atoms/form/Input";
 import Submit from "@/components/atoms/form/Submit";
 import { Toast } from "@/components/atoms/Toast";
 import { PDFPreviewModal } from "@/components/atoms/PDFPreviewModal";
+import { LoadingSpinner } from "@/components/atoms/LoadingSpinner";
 import { FiPlus } from "react-icons/fi";
 import { FaFilePdf } from "react-icons/fa";
 import { useBandId } from "@/hooks/useBandId";
@@ -18,20 +20,31 @@ import { useSongs } from "@/hooks/useSongs";
 import { useSetlist } from "@/hooks/useSetlist";
 import { useToast } from "@/hooks/useToast";
 import { usePDFGenerator } from "@/hooks/usePDFGenerator";
+import { useLocale } from "@/contexts/LocaleContext";
 import { Song } from "@/types";
 
 const SetlistTool = () => {
   const [mcInput, setMcInput] = useState("");
+  const { t } = useLocale();
 
-  const { bandName, bandId: contextBandId, logoUrl } = useBand();
-  const { bandId } = useBandId({ createIfNotExists: true });
+  const {
+    bandName,
+    bandId: contextBandId,
+    logoUrl,
+    error: bandError,
+    loading: bandLoading,
+  } = useBand();
+  const { bandId, loading: bandIdLoading } = useBandId({ createIfNotExists: true });
   const resolvedBandId = bandId ?? contextBandId;
-  const { songs, addSong, updateSong, deleteSong } = useSongs(resolvedBandId);
+  const { songs, addSong, updateSong, deleteSong, loading: songsLoading } = useSongs(resolvedBandId);
   const {
     setlist,
     date,
     venue,
     eventTitle,
+    loading: setlistLoading,
+    persistError,
+    clearPersistError,
     setDate,
     setVenue,
     setEventTitle,
@@ -48,6 +61,8 @@ const SetlistTool = () => {
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [isPDFLoading, setIsPDFLoading] = useState(false);
 
+  const pageLoading = bandLoading || bandIdLoading || songsLoading || setlistLoading;
+
   const sensors = useSensors(
     useSensor(TouchSensor, {
       activationConstraint: {
@@ -62,22 +77,28 @@ const SetlistTool = () => {
     })
   );
 
+  useEffect(() => {
+    if (!persistError) return;
+    showToast(t("home.toast.setlistSaveFailed"));
+    clearPersistError();
+  }, [persistError, clearPersistError, showToast, t]);
+
   const handleAddSong = async (title: string) => {
     const result = await addSong(title);
     if (result === "added") {
-      showToast(`${title}を追加しました`);
+      showToast(t("home.toast.songAdded", { title }));
     } else if (result === "duplicate") {
-      showToast("同じ曲名がすでに登録されています");
+      showToast(t("home.toast.songDuplicate"));
     } else if (result === "no_band") {
-      showToast("先にバンド名を設定してください");
+      showToast(t("home.toast.noBand"));
     } else {
-      showToast("曲の追加に失敗しました");
+      showToast(t("home.toast.songAddFailed"));
     }
   };
 
   const handleAddToSetlist = (songToAdd: string) => {
     addSongToSetlist(songToAdd);
-    showToast(`${songToAdd}をセットリストに追加しました`);
+    showToast(t("home.toast.addedToSetlist", { title: songToAdd }));
   };
 
   const handleUpdateSong = async (id: string, title: string) => {
@@ -85,9 +106,9 @@ const SetlistTool = () => {
     const ok = await updateSong(id, title);
     if (ok && previous && previous !== title) {
       syncSongTitle(previous, title);
-      showToast("曲名を更新しました");
+      showToast(t("home.toast.songUpdated"));
     } else if (!ok) {
-      showToast("曲名の更新に失敗しました（重複の可能性があります）");
+      showToast(t("home.toast.songUpdateFailed"));
     }
     return ok;
   };
@@ -106,8 +127,8 @@ const SetlistTool = () => {
     if (removedItem) {
       const message =
         removedItem.type === "song"
-          ? `${removedItem.content}をセットリストから削除しました`
-          : `MC: ${removedItem.content}をセットリストから削除しました`;
+          ? t("home.toast.removedFromSetlist", { title: removedItem.content })
+          : t("home.toast.removedMcFromSetlist", { title: removedItem.content });
       showToast(message);
     }
   };
@@ -125,11 +146,11 @@ const SetlistTool = () => {
 
   const openPDFPreview = async () => {
     if (!date.trim() || !eventTitle.trim() || !venue.trim()) {
-      showToast("Date / Event Title / Venue を入力してください");
+      showToast(t("home.toast.pdfFieldsRequired"));
       return;
     }
     if (setlist.length === 0) {
-      showToast("セットリストに曲またはMCを追加してください");
+      showToast(t("home.toast.setlistRequired"));
       return;
     }
 
@@ -146,7 +167,7 @@ const SetlistTool = () => {
       setPdfUrl(url);
       setIsPDFModalOpen(true);
     } catch {
-      showToast("PDFの生成に失敗しました");
+      showToast(t("home.toast.pdfFailed"));
     } finally {
       setIsPDFLoading(false);
     }
@@ -160,6 +181,15 @@ const SetlistTool = () => {
     }
   };
 
+  if (pageLoading) {
+    return (
+      <div className="setlistLoading">
+        <LoadingSpinner size="large" />
+        <p>{t("common.loading")}</p>
+      </div>
+    );
+  }
+
   return (
     <div className="setlistContent">
       <Toast message={toastMessage} isVisible={isToastVisible} onClose={hideToast} />
@@ -169,92 +199,111 @@ const SetlistTool = () => {
         pdfUrl={pdfUrl}
         fileName={generateFileName()}
       />
+
+      {bandError && (
+        <div className="errorMessage setlistBanner">{t("home.bandError")}</div>
+      )}
+
+      {!bandName && (
+        <div className="authNotice authNoticeSuccess setlistBanner">
+          <Link href="/settings">{t("home.goToSettings")}</Link>
+        </div>
+      )}
+
       <div className="container">
         <div className="block">
-          <H2Title title="Song Title" />
+          <H2Title title={t("home.songTitle")} />
           <SongInput onAddSong={handleAddSong} />
         </div>
         <div className="block">
-          <H2Title title="Added Songs" />
+          <H2Title title={t("home.addedSongs")} />
           <div className="cardList">
-            {songs.map((song: Song) => (
-              <SongCard
-                key={song.id}
-                id={song.id}
-                song={song.title}
-                onDelete={deleteSong}
-                onUpdate={handleUpdateSong}
-                onAddToSetlist={handleAddToSetlist}
-                buttonLabel="Add Setlist"
-                index={0}
-                showIndex={false}
-              />
-            ))}
+            {songs.length === 0 ? (
+              <p className="desc emptyState">{t("home.emptySongs")}</p>
+            ) : (
+              songs.map((song: Song) => (
+                <SongCard
+                  key={song.id}
+                  id={song.id}
+                  song={song.title}
+                  onDelete={deleteSong}
+                  onUpdate={handleUpdateSong}
+                  onAddToSetlist={handleAddToSetlist}
+                  buttonLabel={t("home.addToSetlist")}
+                  index={0}
+                  showIndex={false}
+                />
+              ))
+            )}
           </div>
         </div>
       </div>
 
       <div className="container">
         <div className="block">
-          <H2Title title="Setlist" />
+          <H2Title title={t("home.setlist")} />
           <div className="cardList setlistCardList">
-            <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-              <SortableContext
-                id="setlist"
-                items={setlist}
-                strategy={verticalListSortingStrategy}
-              >
-                {setlist.map((item, index) => (
-                  <SortableItem
-                    key={item.id}
-                    id={item.id}
-                    onAddToSetlist={handleAddToSetlist}
-                    onRemoveFromSetlist={handleRemoveFromSetlist}
-                    isInSetlist={true}
-                    index={index}
-                    order={item.type === "song" ? item.order : 0}
-                    isMC={item.type === "mc"}
-                    content={item.content}
-                  />
-                ))}
-              </SortableContext>
-            </DndContext>
+            {setlist.length === 0 ? (
+              <p className="desc emptyState">{t("home.emptySetlist")}</p>
+            ) : (
+              <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+                <SortableContext
+                  id="setlist"
+                  items={setlist}
+                  strategy={verticalListSortingStrategy}
+                >
+                  {setlist.map((item, index) => (
+                    <SortableItem
+                      key={item.id}
+                      id={item.id}
+                      onAddToSetlist={handleAddToSetlist}
+                      onRemoveFromSetlist={handleRemoveFromSetlist}
+                      isInSetlist={true}
+                      index={index}
+                      order={item.type === "song" ? item.order : 0}
+                      isMC={item.type === "mc"}
+                      content={item.content}
+                    />
+                  ))}
+                </SortableContext>
+              </DndContext>
+            )}
           </div>
         </div>
 
         <div className="block">
-          <H2Title title="Add MC" />
+          <H2Title title={t("home.addMc")} />
           <div className="flex gap-4">
             <Input
               value={mcInput}
               onChange={(e) => setMcInput(e.target.value)}
-              placeholder="Enter MC Content"
+              placeholder={t("home.mcPlaceholder")}
             />
-            <Submit onClick={handleAddMC} text="Add MC" icon={<FiPlus />} />
+            <Submit onClick={handleAddMC} text={t("home.addMcButton")} icon={<FiPlus />} />
           </div>
         </div>
 
         <div className="block">
-          <H2Title title="Date" />
+          <H2Title title={t("home.date")} />
           <Date value={date} onChange={(e) => setDate(e.target.value)} required />
         </div>
 
         <div className="block">
-          <H2Title title="Event Title" />
+          <H2Title title={t("home.eventTitle")} />
           <Input
             value={eventTitle}
             onChange={(e) => setEventTitle(e.target.value)}
-            placeholder="Enter Event Title"
+            placeholder={t("home.eventPlaceholder")}
             required
           />
         </div>
 
         <div className="block">
-          <H2Title title="Venue" />
+          <H2Title title={t("home.venue")} />
           <Input
             value={venue}
             onChange={(e) => setVenue(e.target.value)}
-            placeholder="Enter Venue"
+            placeholder={t("home.venuePlaceholder")}
             required
           />
         </div>
@@ -262,7 +311,7 @@ const SetlistTool = () => {
         <div className="block">
           <Submit
             onClick={openPDFPreview}
-            text="Preview PDF"
+            text={t("home.previewPdf")}
             icon={<FaFilePdf />}
             loading={isPDFLoading}
             disabled={isPDFLoading}

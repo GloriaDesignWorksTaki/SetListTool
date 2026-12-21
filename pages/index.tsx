@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { NextPage } from "next";
-import Head from "next/head";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import SetlistTool from "@/components/organisms/SetlistTool";
+import { LocaleHead } from "@/components/atoms/LocaleHead";
+import { LoadingSpinner } from "@/components/atoms/LoadingSpinner";
+import { useLocale } from "@/contexts/LocaleContext";
 
 const Home: NextPage = () => {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
   const { data: session, status } = useSession();
+  const { t } = useLocale();
 
   useEffect(() => {
     if (status === "loading") {
@@ -21,15 +24,20 @@ const Home: NextPage = () => {
     }
   }, [session, status, router]);
 
-  if (loading || status === "loading") return <div>読み込み中...</div>;
+  if (loading || status === "loading") {
+    return (
+      <main>
+        <div className="setlistLoading">
+          <LoadingSpinner size="large" />
+          <p>{t("common.loading")}</p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main>
-      <Head>
-        <title>Setlist Maker | セットリスト作成ツール</title>
-        <meta name="description" content="バンドのセットリストを簡単に作成し、PDFで書き出すツールです。" />
-        <link rel="icon" href="favicon.ico" />
-      </Head>
+      <LocaleHead titleKey="meta.homeTitle" descriptionKey="meta.homeDescription" />
       <section>
         <div className="wrapper">
           <SetlistTool />
