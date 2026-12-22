@@ -13,7 +13,6 @@ declare module "next-auth" {
       genre?: string | null
     }
     accessToken?: string
-    refreshToken?: string
     error?: string
     isAdmin?: boolean
   }

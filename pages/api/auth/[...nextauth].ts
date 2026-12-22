@@ -7,7 +7,11 @@ if (!process.env.NEXTAUTH_SECRET) {
   throw new Error("NEXTAUTH_SECRET is not set.");
 }
 
-/** JWT の exp（秒）をミリ秒で返す */
+/**
+ * Get JWT Expiry Milliseconds
+ * @param accessToken - アクセストークン
+ * @returns JWT の exp（秒）をミリ秒で返す
+ */
 const getJwtExpiryMs = (accessToken?: string): number | undefined => {
   if (!accessToken) return undefined;
   try {
@@ -22,18 +26,26 @@ const getJwtExpiryMs = (accessToken?: string): number | undefined => {
   }
 };
 
-/** 期限の60秒前ならリフレッシュ対象 */
+/**
+ * Should Refresh Access Token
+ * @param expiresAt - 期限
+ * @returns 期限の60秒前ならリフレッシュ対象
+ */
 const shouldRefreshAccessToken = (expiresAt?: number): boolean => {
   if (!expiresAt) return true;
   return Date.now() >= expiresAt - 60_000;
 };
 
-/** Supabase / NextAuth で共通化しやすいエラー文言 */
+/** Props for AUTH_ERRORS Component */
 const AUTH_ERRORS = {
   emailNotConfirmed: "Email not confirmed",
   invalidCredentials: "Invalid login credentials",
 } as const;
 
+/**
+ * Auth Options
+ * @returns Auth Options
+ */
 export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
@@ -47,35 +59,46 @@ export const authOptions: NextAuthOptions = {
           return null;
         }
 
-        // リクエスト単位の独立クライアント（共有インスタンス禁止）
+        /** リクエスト単位の独立クライアント */
         const supabase = createServerSupabaseClient();
-
+        /** サインイン */
         const { data, error } = await supabase.auth.signInWithPassword({
           email: credentials.email,
           password: credentials.password,
         });
 
+        /** エラーがある場合 */
         if (error) {
+          /** エラーメッセージの取得 */
           const msg = error.message || ""
+          /** メールアドレスが確認されていない場合 */
           if (/email not confirmed/i.test(msg)) {
+            /** エラーを投げる */
             throw new Error(AUTH_ERRORS.emailNotConfirmed)
           }
+          /** ログイン資格情報が無効な場合 */
           if (/invalid login credentials/i.test(msg)) {
+            /** エラーを投げる */
             throw new Error(AUTH_ERRORS.invalidCredentials)
           }
+          /** エラーを投げる */
           throw new Error(msg || AUTH_ERRORS.invalidCredentials)
         }
 
+        /** ユーザーがない場合 */
         if (!data.user || !data.session) {
+          /** エラーを投げる */
           throw new Error(AUTH_ERRORS.invalidCredentials)
         }
 
+        /** ユーザーのメタデータの取得 */
         const meta = data.user.user_metadata as {
           name?: string
           band_name?: string
           genre?: string | null
         } | undefined
 
+        /** ユーザーの情報を返す */
         return {
           id: data.user.id,
           email: data.user.email,
@@ -93,7 +116,7 @@ export const authOptions: NextAuthOptions = {
   ],
   callbacks: {
     async jwt({ token, user }) {
-      // 初回ログイン
+      /** 初回ログイン */
       if (user) {
         token.id = user.id;
         token.accessToken = user.accessToken;
@@ -106,26 +129,30 @@ export const authOptions: NextAuthOptions = {
         return token;
       }
 
-      // まだ有効ならそのまま
+      /** まだ有効ならそのまま */
       if (!shouldRefreshAccessToken(token.accessTokenExpiresAt as number | undefined)) {
         return token;
       }
 
-      // access token の更新
+      /** access token の更新 */
       if (!token.refreshToken) {
         return { ...token, error: "RefreshAccessTokenError" };
       }
 
+      /** エラーの処理 */
       try {
+        /** サインイン */
         const supabase = createServerSupabaseClient();
         const { data, error } = await supabase.auth.refreshSession({
           refresh_token: token.refreshToken as string,
         });
 
+        /** エラーがある場合 */
         if (error || !data.session) {
           return { ...token, error: "RefreshAccessTokenError" };
         }
 
+        /** トークンを更新 */
         return {
           ...token,
           accessToken: data.session.access_token,
@@ -136,17 +163,18 @@ export const authOptions: NextAuthOptions = {
           error: undefined,
         };
       } catch {
+        /** エラーを投げる */
         return { ...token, error: "RefreshAccessTokenError" };
       }
     },
     async session({ session, token }) {
+      /** トークンがある場合 */
       if (token) {
+        /** トークンを更新 */
         session.user.id = token.id as string;
         session.user.bandName = (token.bandName as string | null | undefined) ?? null;
         session.user.genre = (token.genre as string | null | undefined) ?? null;
         session.accessToken = token.accessToken as string | undefined;
-        // setSession 用に必要。JWT は httpOnly クッキー内、session API 経由でのみ露出
-        session.refreshToken = token.refreshToken as string | undefined;
         session.error = token.error as string | undefined;
         session.isAdmin = isAdminEmail(session.user.email);
       }
@@ -158,7 +186,7 @@ export const authOptions: NextAuthOptions = {
   },
   session: {
     strategy: "jwt",
-    maxAge: 365 * 24 * 60 * 60, // 1年間
+    maxAge: 7 * 24 * 60 * 60, // 7日間
   },
   cookies: {
     sessionToken: {
@@ -168,7 +196,7 @@ export const authOptions: NextAuthOptions = {
         sameSite: "lax",
         path: "/",
         secure: process.env.NODE_ENV === "production",
-        maxAge: 365 * 24 * 60 * 60,
+        maxAge: 7 * 24 * 60 * 60,
       },
     },
     callbackUrl: {
@@ -178,7 +206,7 @@ export const authOptions: NextAuthOptions = {
         sameSite: "lax",
         path: "/",
         secure: process.env.NODE_ENV === "production",
-        maxAge: 365 * 24 * 60 * 60,
+        maxAge: 7 * 24 * 60 * 60,
       },
     },
     csrfToken: {
@@ -188,7 +216,7 @@ export const authOptions: NextAuthOptions = {
         sameSite: "lax",
         path: "/",
         secure: process.env.NODE_ENV === "production",
-        maxAge: 365 * 24 * 60 * 60,
+        maxAge: 7 * 24 * 60 * 60,
       },
     },
   },

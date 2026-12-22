@@ -34,7 +34,7 @@ export const validatePassword = (password: string): ValidationResult => {
     return { isValid: false, errorKey: 'validation.passwordRequired' }
   }
 
-  if (password.length < 6) {
+  if (password.length < 8) {
     return { isValid: false, errorKey: 'validation.passwordMin' }
   }
 

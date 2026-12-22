@@ -9,6 +9,8 @@ const en = {
   'nav.settings': 'Settings',
   'nav.admin': 'Admin',
   'nav.logout': 'Logout',
+  'nav.logoutConfirm': 'Do you want to log out?',
+  'nav.logoutConfirmAction': 'Log out',
 
   'auth.beta': 'Setlist Maker v0.1.0',
   'auth.loginTitle': 'Log in',
@@ -54,8 +56,6 @@ const en = {
   'auth.emailExists': 'This email address is already in use',
   'auth.signupFailed': 'Sign up failed. Please try again later.',
   'auth.signupError': 'Sign up error: {message}',
-  'auth.emailCheckFailed': 'Could not verify email uniqueness. Continuing with sign up.',
-  'auth.emailCheckConfigMissing': 'Email check is not configured. Continuing with sign up.',
   'auth.resetSendFailed': 'Failed to send email: {message}',
   'auth.resetSent':
     'Reset email sent. Open the link in the email to set a new password.',
@@ -87,7 +87,7 @@ const en = {
   'validation.emailRequired': 'Please enter your email address',
   'validation.emailInvalid': 'Please enter a valid email address',
   'validation.passwordRequired': 'Please enter your password',
-  'validation.passwordMin': 'Password must be at least 6 characters',
+  'validation.passwordMin': 'Password must be at least 8 characters',
   'validation.passwordMax': 'Password must be 128 characters or fewer',
   'validation.passwordConfirmRequired': 'Please confirm your password',
   'validation.passwordMismatch': 'Passwords do not match',
@@ -141,7 +141,6 @@ const en = {
   'privacy.s9.title': '9. Changes to This Policy',
   'privacy.s9.body':
     'This policy may be updated as needed. We will announce material changes on the Service.',
-  'privacy.backToSignup': 'Back to sign up',
 
   'common.loading': 'Loading...',
   'common.save': 'Save',
@@ -176,6 +175,10 @@ const en = {
   'home.emptySetlist': 'Your setlist is empty. Add songs from the library or insert an MC.',
   'home.goToSettings': 'Set up your band in Settings',
   'home.bandError': 'Could not load band information. Please try again.',
+  'home.songsLoadError': 'Could not load songs. Please try again.',
+  'home.setlistLoadError': 'Could not load the setlist. Local copy is shown if available.',
+  'home.remove': 'Remove',
+  'home.retry': 'Retry',
   'home.toast.songAdded': '{title} added',
   'home.toast.songDuplicate': 'That song title is already registered',
   'home.toast.noBand': 'Please set your band name first',
@@ -215,6 +218,31 @@ const en = {
   'logo.remove': 'Remove Logo',
   'logo.tooLarge': 'File is too large. Please choose a file under 500KB.',
   'logo.notImage': 'Please select an image file.',
+  'logo.uploadFailed': 'Failed to upload logo.',
+
+  'pdf.preview': 'PDF Preview',
+  'pdf.download': 'Download',
+  'pdf.close': 'Close',
+
+  'error.unexpected': 'Something went wrong. Please reload the page.',
+
+  'admin.title': 'Admin',
+  'admin.description': 'User and band list (admin only)',
+  'admin.users': 'Users',
+  'admin.confirmed': 'Confirmed',
+  'admin.bands': 'Bands',
+  'admin.email': 'Email',
+  'admin.band': 'Band',
+  'admin.created': 'Created',
+  'admin.lastSignIn': 'Last sign in',
+  'admin.name': 'Name',
+  'admin.genre': 'Genre',
+  'admin.userId': 'User ID',
+  'admin.emptyUsers': 'No users',
+  'admin.emptyBands': 'No bands',
+  'admin.loadFailed': 'Failed to load admin data',
+  'admin.yes': 'Yes',
+  'admin.no': 'No',
 } as const
 
 export type MessageKey = keyof typeof en
@@ -228,6 +256,8 @@ const ja: Record<MessageKey, string> = {
   'nav.settings': '設定',
   'nav.admin': '管理',
   'nav.logout': 'ログアウト',
+  'nav.logoutConfirm': 'ログアウトしますか？',
+  'nav.logoutConfirmAction': 'ログアウト',
 
   'auth.beta': 'Setlist Maker v0.1.0',
   'auth.loginTitle': 'ログイン',
@@ -273,10 +303,6 @@ const ja: Record<MessageKey, string> = {
   'auth.emailExists': 'すでに利用されているメールアドレスです',
   'auth.signupFailed': 'サインアップに失敗しました。時間をおいて再度お試しください。',
   'auth.signupError': 'サインアップエラー: {message}',
-  'auth.emailCheckFailed':
-    'メール重複チェックに失敗したため、そのままサインアップ処理を続行します',
-  'auth.emailCheckConfigMissing':
-    'メール重複チェックの設定が不足しているため、そのままサインアップ処理を続行します',
   'auth.resetSendFailed': '送信に失敗しました: {message}',
   'auth.resetSent':
     '再設定用メールを送信しました。メール内のリンクから新しいパスワードを設定してください。',
@@ -312,7 +338,7 @@ const ja: Record<MessageKey, string> = {
   'validation.emailRequired': 'メールアドレスを入力してください',
   'validation.emailInvalid': '有効なメールアドレスを入力してください',
   'validation.passwordRequired': 'パスワードを入力してください',
-  'validation.passwordMin': 'パスワードは6文字以上で入力してください',
+  'validation.passwordMin': 'パスワードは8文字以上で入力してください',
   'validation.passwordMax': 'パスワードは128文字以内で入力してください',
   'validation.passwordConfirmRequired': 'パスワード再入力を行ってください',
   'validation.passwordMismatch': 'パスワードが一致しません',
@@ -366,7 +392,6 @@ const ja: Record<MessageKey, string> = {
   'privacy.s9.title': '9. プライバシーポリシーの変更',
   'privacy.s9.body':
     '本ポリシーは必要に応じて変更される場合があります。重要な変更がある場合は、当サービス上で告知します。',
-  'privacy.backToSignup': 'サインアップページに戻る',
 
   'common.loading': '読み込み中...',
   'common.save': '保存',
@@ -401,6 +426,10 @@ const ja: Record<MessageKey, string> = {
   'home.emptySetlist': 'セットリストは空です。曲ライブラリから追加するか、MCを入れてください。',
   'home.goToSettings': '設定でバンド情報を登録',
   'home.bandError': 'バンド情報の取得に失敗しました。再度お試しください。',
+  'home.songsLoadError': '曲一覧の取得に失敗しました。再度お試しください。',
+  'home.setlistLoadError': 'セットリストの取得に失敗しました。端末内のコピーがあれば表示しています。',
+  'home.remove': '削除',
+  'home.retry': '再試行',
   'home.toast.songAdded': '{title}を追加しました',
   'home.toast.songDuplicate': '同じ曲名がすでに登録されています',
   'home.toast.noBand': '先にバンド名を設定してください',
@@ -440,6 +469,31 @@ const ja: Record<MessageKey, string> = {
   'logo.remove': 'ロゴを削除',
   'logo.tooLarge': 'ファイルサイズが大きすぎます。500KB以下のファイルを選択してください。',
   'logo.notImage': '画像ファイルを選択してください。',
+  'logo.uploadFailed': 'ロゴのアップロードに失敗しました。',
+
+  'pdf.preview': 'PDFプレビュー',
+  'pdf.download': 'ダウンロード',
+  'pdf.close': '閉じる',
+
+  'error.unexpected': '問題が発生しました。ページを再読み込みしてください。',
+
+  'admin.title': '管理',
+  'admin.description': 'ユーザーとバンドの一覧（管理者専用）',
+  'admin.users': 'ユーザー',
+  'admin.confirmed': '確認済み',
+  'admin.bands': 'バンド',
+  'admin.email': 'メール',
+  'admin.band': 'バンド',
+  'admin.created': '作成日',
+  'admin.lastSignIn': '最終ログイン',
+  'admin.name': '名前',
+  'admin.genre': 'ジャンル',
+  'admin.userId': 'ユーザーID',
+  'admin.emptyUsers': 'ユーザーがいません',
+  'admin.emptyBands': 'バンドがありません',
+  'admin.loadFailed': '管理者データの取得に失敗しました',
+  'admin.yes': 'はい',
+  'admin.no': 'いいえ',
 }
 
 export const messages: Record<Locale, Record<MessageKey, string>> = {
