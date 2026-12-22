@@ -1,22 +1,17 @@
 import { useState } from 'react'
 import Image from 'next/image'
-import { useRouter } from 'next/router'
+import Link from 'next/link'
 import { supabase } from '@/utils/supabaseClient'
 import { validateEmail } from '@/utils/validation'
+import { Input } from '@/components/atoms/Input'
 import { useLocale } from '@/contexts/LocaleContext'
 
 /** Props for ForgotPasswordForm Component */
-interface ForgotPasswordFormProps {
-  href: string
-}
-
 /**
  * ForgotPasswordForm Component
- * @param href - リンク先
  * @returns ForgotPasswordForm Component
  */
-export default function ForgotPasswordForm({ href }: ForgotPasswordFormProps) {
-  const router = useRouter()
+export default function ForgotPasswordForm() {
   const { t } = useLocale()
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
@@ -78,15 +73,15 @@ export default function ForgotPasswordForm({ href }: ForgotPasswordFormProps) {
           </div>
         ) : (
           <form onSubmit={handleSubmit}>
-            <input type="email" className="input" placeholder={t('auth.email')} value={email} onChange={(e) => setEmail(e.target.value)} disabled={loading} autoComplete="email" />
+            <Input type="email" placeholder={t('auth.email')} value={email} onChange={(e) => setEmail(e.target.value)} disabled={loading} autoComplete="email" />
             <button type="submit" className={`submitButton ${loading ? 'loading' : ''}`} disabled={loading} >
               <span>{loading ? t('auth.sending') : t('auth.sendResetEmail')}</span>
             </button>
           </form>
         )}
         {/** ログインボタン */}
-        <p className="signUpButton" onClick={() => router.push('/login')}>
-          {t('auth.loginLink')}
+        <p className="signUpButton">
+          <Link href="/login">{t('auth.loginLink')}</Link>
         </p>
       </div>
     </div>

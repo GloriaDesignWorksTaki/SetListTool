@@ -8,7 +8,7 @@ import { SortableItem } from "@/components/molecules/SortableItem";
 import SongCard from "@/components/atoms/SongCard";
 import H2Title from "@/components/atoms/H2Title";
 import Date from "@/components/atoms/form/Date";
-import Input from "@/components/atoms/form/Input";
+import { Input } from "@/components/atoms/Input";
 import Submit from "@/components/atoms/form/Submit";
 import { Toast } from "@/components/atoms/Toast";
 import { PDFPreviewModal } from "@/components/atoms/PDFPreviewModal";
@@ -39,7 +39,7 @@ export const SetlistTool = () => {
   } = useBand();
   const { bandId, loading: bandIdLoading } = useBandId({ createIfNotExists: true });
   const resolvedBandId = bandId ?? contextBandId;
-  const { songs, addSong, updateSong, deleteSong, loading: songsLoading } = useSongs(resolvedBandId);
+  const { songs, addSong, updateSong, deleteSong, loading: songsLoading, loadError: songsLoadError, refreshSongs } = useSongs(resolvedBandId);
   const {
     setlist,
     date,
@@ -47,6 +47,7 @@ export const SetlistTool = () => {
     eventTitle,
     loading: setlistLoading,
     persistError,
+    loadError: setlistLoadError,
     clearPersistError,
     setDate,
     setVenue,
@@ -57,6 +58,8 @@ export const SetlistTool = () => {
     handleDragEnd,
     getRemovedItem,
     syncSongTitle,
+    syncSongs,
+    removeSongFromSetlist,
   } = useSetlist(resolvedBandId);
   const { message: toastMessage, isVisible: isToastVisible, showToast, hideToast } = useToast();
   const { generatePDF } = usePDFGenerator();
@@ -96,7 +99,9 @@ export const SetlistTool = () => {
     if (result === "added") {
       /** 曲を追加成功 */
       showToast(t("home.toast.songAdded", { title }));
-    } else if (result === "duplicate") {
+      return true;
+    }
+    if (result === "duplicate") {
       /** 曲を追加成功 */
       showToast(t("home.toast.songDuplicate"));
     } else if (result === "no_band") {
@@ -106,6 +111,7 @@ export const SetlistTool = () => {
       /** 曲を追加失敗 */
       showToast(t("home.toast.songAddFailed"));
     }
+    return false;
   };
 
   /**
@@ -113,8 +119,8 @@ export const SetlistTool = () => {
    * @param songToAdd - 追加する曲
    * @returns 曲をセットリストに追加成功かどうか
    */
-  const handleAddToSetlist = (songToAdd: string) => {
-    addSongToSetlist(songToAdd);
+  const handleAddToSetlist = (songId: string, songToAdd: string) => {
+    addSongToSetlist({ id: songId, title: songToAdd });
     /** 曲をセットリストに追加成功 */
     showToast(t("home.toast.addedToSetlist", { title: songToAdd }));
   };
@@ -131,7 +137,7 @@ export const SetlistTool = () => {
     const ok = await updateSong(id, title);
     if (ok && previous && previous !== title) {
       /** 曲を同期 */
-      syncSongTitle(previous, title);
+      syncSongTitle(id, title);
       /** 曲を更新成功 */
       showToast(t("home.toast.songUpdated"));
     } else if (!ok) {
@@ -140,6 +146,18 @@ export const SetlistTool = () => {
     }
     return ok;
   };
+
+  /**
+   * 曲をライブラリから削除
+   * @param id - 曲ID
+   */
+  const handleDeleteSong = async (id: string) => {
+    const song = songs.find((item) => item.id === id)
+    const ok = await deleteSong(id)
+    if (ok && song) {
+      removeSongFromSetlist(id, song.title, songs.filter((item) => item.id !== id))
+    }
+  }
 
   /**
    * MCを追加
@@ -166,11 +184,11 @@ export const SetlistTool = () => {
 
     /** 削除されたアイテムがある場合 */
     if (removedItem) {
-      /** メッセージを表示 */
       const message =
         removedItem.type === "song"
           ? t("home.toast.removedFromSetlist", { title: removedItem.content })
           : t("home.toast.removedMcFromSetlist", { title: removedItem.content });
+      /** メッセージを表示 */
       showToast(message);
     }
   };
@@ -192,7 +210,6 @@ export const SetlistTool = () => {
       const sanitizedTitle = eventTitle.replace(/\s+/g, "").substring(0, 20);
       /** サニタイズされたイベントタイトルがある場合 */
       if (sanitizedTitle) parts.push(sanitizedTitle);
-      /** パーツがある場合 */
     }
     /** パーツがある場合 */
     return parts.length > 0 ? `${parts.join("_")}.pdf` : "setlist.pdf";
@@ -218,8 +235,8 @@ export const SetlistTool = () => {
 
     /** ローディング中 */
     setIsPDFLoading(true);
-    /** PDFを生成 */
     try {
+      /** PDFを生成 */
       const url = await generatePDF({
         name: bandName,
         date,
@@ -253,6 +270,11 @@ export const SetlistTool = () => {
     }
   };
 
+  useEffect(() => {
+    if (songsLoading || setlistLoading || songsLoadError || setlistLoadError) return
+    syncSongs(songs)
+  }, [songs, songsLoading, setlistLoading, songsLoadError, setlistLoadError, syncSongs])
+
   /** ページがローディング中の場合 */
   if (pageLoading) {
     return (
@@ -271,6 +293,17 @@ export const SetlistTool = () => {
       {bandError && (
         <div className="errorMessage setlistBanner">{t("home.bandError")}</div>
       )}
+      {songsLoadError && (
+        <div className="errorMessage setlistBanner">
+          {t("home.songsLoadError")}{" "}
+          <button type="button" className="linkButton" onClick={() => void refreshSongs()}>
+            {t("home.retry")}
+          </button>
+        </div>
+      )}
+      {setlistLoadError && (
+        <div className="errorMessage setlistBanner">{t("home.setlistLoadError")}</div>
+      )}
       {!bandName && (
         <div className="authNotice authNoticeSuccess setlistBanner">
           <Link href="/settings">{t("home.goToSettings")}</Link>
@@ -287,12 +320,12 @@ export const SetlistTool = () => {
           <H2Title title={t("home.addedSongs")} />
           <div className="cardList">
             {/** 曲がない場合 */}
-            {songs.length === 0 ? (
+            {songsLoadError ? null : songs.length === 0 ? (
               /** メッセージを表示 */
               <p className="desc emptyState">{t("home.emptySongs")}</p>
             ) : (
               songs.map((song: Song) => (
-                <SongCard key={song.id} id={song.id} song={song.title} onDelete={deleteSong} onUpdate={handleUpdateSong} onAddToSetlist={handleAddToSetlist} buttonLabel={t("home.addToSetlist")} index={0} showIndex={false} />
+                <SongCard key={song.id} id={song.id} song={song.title} onDelete={(songId) => void handleDeleteSong(songId)} onUpdate={handleUpdateSong} onAddToSetlist={handleAddToSetlist} buttonLabel={t("home.addToSetlist")} index={0} showIndex={false} />
               ))
             )}
           </div>

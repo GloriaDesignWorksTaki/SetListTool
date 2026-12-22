@@ -4,6 +4,7 @@ import { signOut, useSession } from 'next-auth/react'
 import { useBand } from '@/contexts/BandContext'
 import { LogoUpload } from '@/components/atoms/LogoUpload'
 import { Button } from '@/components/atoms/Button'
+import { Input } from '@/components/atoms/Input'
 import { Toast } from '@/components/atoms/Toast'
 import { LocaleHead } from '@/components/atoms/LocaleHead'
 import { LoadingSpinner } from '@/components/atoms/LoadingSpinner'
@@ -11,6 +12,7 @@ import { useToast } from '@/hooks/useToast'
 import { useLocale } from '@/contexts/LocaleContext'
 import { bandService } from '@/services/bandService'
 import { logger } from '@/utils/logger'
+import { removeBandLogo, uploadBandLogo } from '@/utils/logoStorage'
 import { FiSave, FiTrash2 } from 'react-icons/fi'
 
 /**
@@ -56,50 +58,56 @@ export default function Settings() {
 
   /**
    * バンド名とロゴURLを更新
-   * @param logoUrlToSave - 保存するロゴURL
+   * @param nextLogoUrl - 保存するロゴURL
    * @returns バンド名とロゴURLを更新成功かどうか
    */
-  const handleUpdateBandNameWithLogo = async (logoUrlToSave: string) => {
+  const persistBand = async (nextLogoUrl: string | null) => {
+    /** セッションがない場合 */
+    if (!session?.user?.id) {
+      showToast(t('settings.toast.loginRequired'))
+      router.push('/login')
+      return
+    }
+
+    /** 現在のバンドID */
+    let currentBandId = bandId
+    /** 現在のバンドIDがある場合 */
+    if (currentBandId) {
+      /** ロゴURLを保存 */
+      await bandService.update(currentBandId, {
+        name: bandName,
+        logo_url: nextLogoUrl,
+      })
+    } else {
+      /** バンドを作成 */
+      const created = await bandService.create(
+        session.user.id,
+        bandName,
+        nextLogoUrl || undefined,
+        session.user.genre || undefined
+      )
+      currentBandId = created.id
+      /** 現在のバンドIDを設定 */
+      setBandId(created.id)
+    }
+
+    /** 次のロゴURLを設定 */
+    const savedLogo = nextLogoUrl || ''
+    setLogoUrl(savedLogo)
+    setGlobalLogoUrl(savedLogo)
+    setGlobalBandName(bandName)
+    showToast(currentBandId && bandId ? t('settings.toast.updated') : t('settings.toast.bandSaved'))
+    await refetch()
+  }
+
+  /**
+   * バンド名を更新
+   * @returns バンド名を更新成功かどうか
+   */
+  const handleUpdateBandName = async () => {
     try {
       setLoading(true)
-      /** セッションがない場合 */
-      if (!session?.user?.id) {
-        showToast(t('settings.toast.loginRequired'))
-        router.push('/login')
-        return
-      }
-
-      /** ロゴURLを保存 */
-      const logoUrlForSave = logoUrlToSave && logoUrlToSave.trim() !== '' ? logoUrlToSave : null
-      /** 現在のバンドID */
-      let currentBandId = bandId
-
-      /** 現在のバンドIDがある場合 */
-      if (currentBandId) {
-        await bandService.update(currentBandId, {
-          name: bandName,
-          logo_url: logoUrlForSave || undefined,
-        })
-      } else {
-        /** バンドを作成 */
-        const created = await bandService.create(
-          session.user.id,
-          bandName,
-          logoUrlForSave || undefined,
-          session.user.genre || undefined
-        )
-        /** 現在のバンドIDを設定 */
-        currentBandId = created.id
-        setBandId(created.id)
-      }
-
-      /** 次のロゴURLを設定 */
-      const nextLogo = logoUrlForSave || ''
-      setLogoUrl(nextLogo)
-      setGlobalLogoUrl(nextLogo)
-      setGlobalBandName(bandName || 'No Band Name')
-      showToast(currentBandId && bandId ? t('settings.toast.updated') : t('settings.toast.bandSaved'))
-      await refetch()
+      await persistBand(logoUrl.trim() !== '' ? logoUrl : null)
     } catch (error) {
       logger.error('設定の保存に失敗しました:', error)
       showToast(t('settings.toast.saveFailed'))
@@ -108,12 +116,45 @@ export default function Settings() {
     }
   }
 
-  /**
-   * バンド名を更新
-   * @returns バンド名を更新成功かどうか
-   */
-  const handleUpdateBandName = async () => {
-    await handleUpdateBandNameWithLogo(logoUrl)
+  const handleLogoSelect = async (file: File) => {
+    if (!session?.user?.id) {
+      showToast(t('settings.toast.loginRequired'))
+      router.push('/login')
+      return
+    }
+    try {
+      setLoading(true)
+      const uploadedUrl = await uploadBandLogo(session.user.id, file)
+      setLogoUrl(uploadedUrl)
+      await persistBand(uploadedUrl)
+    } catch (error) {
+      logger.error('ロゴのアップロードに失敗しました:', error)
+      const code = error instanceof Error ? error.message : ''
+      if (code === 'too_large') {
+        showToast(t('logo.tooLarge'))
+      } else if (code === 'not_image') {
+        showToast(t('logo.notImage'))
+      } else {
+        showToast(t('logo.uploadFailed'))
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleLogoRemove = async () => {
+    if (!session?.user?.id) return
+    try {
+      setLoading(true)
+      await removeBandLogo(session.user.id)
+      setLogoUrl('')
+      await persistBand(null)
+    } catch (error) {
+      logger.error('ロゴの削除に失敗しました:', error)
+      showToast(t('settings.toast.saveFailed'))
+    } finally {
+      setLoading(false)
+    }
   }
 
   /**
@@ -204,6 +245,7 @@ export default function Settings() {
       </main>
     )
   }
+
   /** Render */
   return (
     <>
@@ -214,26 +256,24 @@ export default function Settings() {
           <div className="wrapper">
             <div className="block">
               <h2>{t('settings.bandName')}</h2>
-              <input id="bandName" type="text" value={bandName} onChange={(e) => setBandName(e.target.value)} className="input" placeholder={t('settings.bandNamePlaceholder')} disabled={loading || deleting} />
+              <Input id="bandName" value={bandName} onChange={(e) => setBandName(e.target.value)} placeholder={t('settings.bandNamePlaceholder')} disabled={loading || deleting} />
             </div>
             <div className="block">
               <LogoUpload
-                onLogoUpload={(url) => {
-                  setLogoUrl(url)
-                  void handleUpdateBandNameWithLogo(url)
-                }}
+                onLogoSelect={handleLogoSelect}
+                onLogoRemove={handleLogoRemove}
                 currentLogo={logoUrl && logoUrl.trim() !== '' ? logoUrl : undefined}
               />
             </div>
             <div className="block">
-              <Button className="submitButton" onClick={handleUpdateBandName} text={loading ? t('common.saving') : t('settings.update')} icon={<FiSave />} disabled={loading || deleting} />
+              <Button className="submitButton" onClick={() => void handleUpdateBandName()} text={loading ? t('common.saving') : t('settings.update')} icon={<FiSave />} disabled={loading || deleting} />
             </div>
             <div className="block dangerZone">
               <h2>{t('settings.deleteAccount')}</h2>
               <p className="desc">
                 {t('settings.deleteDesc')}
               </p>
-              <input type="text" className="input" value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} placeholder={t('settings.deleteConfirmPlaceholder')} disabled={deleting} />
+              <Input value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} placeholder={t('settings.deleteConfirmPlaceholder')} disabled={deleting} />
               <Button className="submitButton secondary" onClick={() => void handleDeleteAccount()} text={deleting ? t('settings.deleting') : t('settings.deleteAccount')} icon={<FiTrash2 />} disabled={deleting || deleteConfirm !== 'DELETE'}/>
             </div>
           </div>

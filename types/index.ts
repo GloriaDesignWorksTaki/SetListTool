@@ -4,6 +4,7 @@ export type SetlistItem = {
   type: 'song' | 'mc';
   content: string;
   order: number;
+  songId?: string; // ライブラリ曲のID。古いデータでは未設定のことがある
 };
 
 // 曲型

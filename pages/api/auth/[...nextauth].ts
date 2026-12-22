@@ -175,8 +175,6 @@ export const authOptions: NextAuthOptions = {
         session.user.bandName = (token.bandName as string | null | undefined) ?? null;
         session.user.genre = (token.genre as string | null | undefined) ?? null;
         session.accessToken = token.accessToken as string | undefined;
-        /** セッションを更新 */
-        session.refreshToken = token.refreshToken as string | undefined;
         session.error = token.error as string | undefined;
         session.isAdmin = isAdminEmail(session.user.email);
       }
@@ -188,7 +186,7 @@ export const authOptions: NextAuthOptions = {
   },
   session: {
     strategy: "jwt",
-    maxAge: 365 * 24 * 60 * 60, // 1年間
+    maxAge: 7 * 24 * 60 * 60, // 7日間
   },
   cookies: {
     sessionToken: {
@@ -198,7 +196,7 @@ export const authOptions: NextAuthOptions = {
         sameSite: "lax",
         path: "/",
         secure: process.env.NODE_ENV === "production",
-        maxAge: 365 * 24 * 60 * 60,
+        maxAge: 7 * 24 * 60 * 60,
       },
     },
     callbackUrl: {
@@ -208,7 +206,7 @@ export const authOptions: NextAuthOptions = {
         sameSite: "lax",
         path: "/",
         secure: process.env.NODE_ENV === "production",
-        maxAge: 365 * 24 * 60 * 60,
+        maxAge: 7 * 24 * 60 * 60,
       },
     },
     csrfToken: {
@@ -218,7 +216,7 @@ export const authOptions: NextAuthOptions = {
         sameSite: "lax",
         path: "/",
         secure: process.env.NODE_ENV === "production",
-        maxAge: 365 * 24 * 60 * 60,
+        maxAge: 7 * 24 * 60 * 60,
       },
     },
   },

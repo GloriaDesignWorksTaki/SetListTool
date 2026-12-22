@@ -3,7 +3,9 @@ import { supabase } from '@/utils/supabaseClient'
 import { useRouter } from 'next/router'
 import { signIn, useSession } from 'next-auth/react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { AiOutlineLogin } from 'react-icons/ai'
+import { Input } from '@/components/atoms/Input'
 import { useLocale } from '@/contexts/LocaleContext'
 import type { MessageKey } from '@/i18n/messages'
 
@@ -95,7 +97,8 @@ export default function Auth({ disableAutoRedirect = false, notice = null }: Aut
    * ログインを処理
    * @returns ログインを処理
    */
-  const handleAuth = async () => {
+  const handleAuth = async (e?: React.FormEvent) => {
+    e?.preventDefault()
     /** メールアドレスがない場合 */
     if (!email || !password) {
       setMessage(t('auth.emailRequiredBoth'))
@@ -186,21 +189,21 @@ export default function Auth({ disableAutoRedirect = false, notice = null }: Aut
             {resendMessage}
           </div>
         )}
-        <input type="email" placeholder={t('auth.email')} value={email} onChange={(e) => setEmail(e.target.value)} className="input" />
-        <input type="password" placeholder={t('auth.password')} value={password} onChange={(e) => setPassword(e.target.value)} className="input" />
-        <button onClick={handleAuth} disabled={loading} className={`submitButton ${loading ? 'loading' : ''}`} >
-          {!loading && <AiOutlineLogin />}
-          <span>{loading ? t('auth.processing') : t('auth.login')}</span>
-        </button>
+        <form onSubmit={(e) => void handleAuth(e)}>
+          <Input type="email" placeholder={t('auth.email')} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" disabled={loading} />
+          <Input type="password" placeholder={t('auth.password')} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" disabled={loading} />
+          <button type="submit" disabled={loading} className={`submitButton ${loading ? 'loading' : ''}`} >
+            {!loading && <AiOutlineLogin />}
+            <span>{loading ? t('auth.processing') : t('auth.login')}</span>
+          </button>
+        </form>
         {/** パスワードを忘れた場合 */}
-        <p className="signUpButton" onClick={() => router.push('/forgot-password')}>
-          {t('auth.forgotLink')}
+        <p className="signUpButton">
+          <Link href="/forgot-password">{t('auth.forgotLink')}</Link>
         </p>
         {/** サインアップボタン */}
-        <p className="signUpButton" onClick={() => {
-          router.push('/signup')
-        }}>
-          {t('auth.signupLink')}
+        <p className="signUpButton">
+          <Link href="/signup">{t('auth.signupLink')}</Link>
         </p>
       </div>
     </div>

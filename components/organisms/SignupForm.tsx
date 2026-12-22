@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { supabase } from '@/utils/supabaseClient'
 import { useRouter } from 'next/router'
 import Image from 'next/image'
+import Link from 'next/link'
 import { EmailSentModal } from '@/components/molecules/EmailSentModal'
 import { PrivacyPolicyModal } from '@/components/molecules/PrivacyPolicyModal'
+import { Input } from '@/components/atoms/Input'
 import { validateSignupForm, type SignupFormData } from '@/utils/validation'
 import { useLocale } from '@/contexts/LocaleContext'
 
@@ -25,61 +27,11 @@ export default function SignupForm() {
   const router = useRouter()
   const { t } = useLocale()
 
-  /** CheckEmailApiResponse type */
-  type CheckEmailApiResponse = {
-    exists?: boolean
-    error?: string
-    errorCode?:
-      | 'method_not_allowed'
-      | 'email_required'
-      | 'missing_supabase_url'
-      | 'missing_service_role_key'
-      | 'supabase_admin_error'
-      | 'unexpected_error'
-  }
-
-  /**
-   * メールアドレスが存在するかどうかをチェック
-   * @param errorCode - エラーコード
-   * @returns メールアドレスが存在するかどうか
-   */
-  const getEmailCheckErrorMessage = (errorCode?: CheckEmailApiResponse['errorCode']): string => {
-    if (errorCode === 'missing_service_role_key' || errorCode === 'missing_supabase_url') {
-      return t('auth.emailCheckConfigMissing')
-    }
-    return t('auth.emailCheckFailed')
-  }
-
-  /**
-   * メールアドレスが存在するかどうかをチェック
-   * @param emailToCheck - チェックするメールアドレス
-   * @returns メールアドレスが存在するかどうか
-   */
-  const checkEmailExists = async (emailToCheck: string): Promise<{ exists: boolean; fallbackMessage?: string }> => {
-    const response = await fetch('/api/auth/check-email', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ email: emailToCheck }),
-    })
-
-    const data: CheckEmailApiResponse = await response.json().catch(() => ({}))
-    if (!response.ok) {
-      return {
-        exists: false,
-        fallbackMessage: getEmailCheckErrorMessage(data.errorCode),
-      }
-    }
-
-    return { exists: Boolean(data.exists) }
-  }
-
   /**
    * フォームを検証
    * @returns フォームを検証成功かどうか
    */
-  const validateForm = async (): Promise<boolean> => {
+  const validateForm = (): boolean => {
     const formData: SignupFormData = {
       bandName,
       genre,
@@ -93,16 +45,6 @@ export default function SignupForm() {
     if (!result.isValid && result.errorKey) {
       setError(t(result.errorKey))
       return false
-    }
-
-    const emailCheck = await checkEmailExists(email)
-    if (emailCheck.exists) {
-      setError(t('auth.emailExists'))
-      return false
-    }
-
-    if (emailCheck.fallbackMessage) {
-      setError(emailCheck.fallbackMessage)
     }
 
     return true
@@ -127,7 +69,7 @@ export default function SignupForm() {
     setError('')
     setLoading(true)
 
-    if (!(await validateForm())) {
+    if (!validateForm()) {
       setLoading(false)
       return
     }
@@ -154,7 +96,6 @@ export default function SignupForm() {
           ?? ''
 
         if (
-          message === 'user already registered'.toLowerCase() ||
           message.includes('user already registered') ||
           code === 'user_already_registered'
         ) {
@@ -162,11 +103,7 @@ export default function SignupForm() {
           return
         }
 
-        const debugInfo =
-          process.env.NODE_ENV === 'development'
-            ? ` (code: ${code || 'unknown'})`
-            : ''
-        setError(`${t('auth.signupError', { message: authError.message })}${debugInfo}`)
+        setError(t('auth.signupError', { message: authError.message }))
         return
       }
 
@@ -208,26 +145,24 @@ export default function SignupForm() {
             </div>
           )}
           <form onSubmit={handleSubmit}>
-            <input type="text" placeholder={t('auth.bandName')} value={bandName} onChange={(e) => setBandName(e.target.value)} className="input" disabled={loading} /> {/** バンド名 */}
-            <input type="text" placeholder={t('auth.genre')} value={genre} onChange={(e) => setGenre(e.target.value)} className="input" disabled={loading} /> {/** ジャンル */}
-            <input type="email" placeholder={`${t('auth.email')}*`} value={email} onChange={(e) => setEmail(e.target.value)} className="input" disabled={loading} /> {/** メールアドレス */}
-            <input type="password" placeholder={`${t('auth.password')}*`} value={password} onChange={(e) => setPassword(e.target.value)} className="input" disabled={loading} /> {/** パスワード */}
-            <input type="password" placeholder={`${t('auth.passwordConfirm')}*`} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="input" disabled={loading} /> {/** パスワード確認 */}
+            <Input value={bandName} onChange={(e) => setBandName(e.target.value)} placeholder={t('auth.bandName')} disabled={loading} /> {/** バンド名 */}
+            <Input value={genre} onChange={(e) => setGenre(e.target.value)} placeholder={t('auth.genre')} disabled={loading} /> {/** ジャンル */}
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={`${t('auth.email')}*`} disabled={loading} autoComplete="email" /> {/** メールアドレス */}
+            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={`${t('auth.password')}*`} disabled={loading} autoComplete="new-password" /> {/** パスワード */}
+            <Input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder={`${t('auth.passwordConfirm')}*`} disabled={loading} autoComplete="new-password" /> {/** パスワード確認 */}
             {/** プライバシーポリシー */}
-            <div style={{ marginTop: '1rem', marginBottom: '1rem' }}>
-              <label style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
-                <input type="checkbox" checked={privacyAgreed} onChange={(e) => setPrivacyAgreed(e.target.checked)} disabled={loading} style={{ marginRight: '0.5rem' }} />
-                <span style={{ fontSize: '0.9rem' }}>
+            <div className="privacyAgree">
+              <label>
+                <input type="checkbox" checked={privacyAgreed} onChange={(e) => setPrivacyAgreed(e.target.checked)} disabled={loading} />
+                <span>
                   {t('auth.privacyAgreePrefix')}
-                  <span
-                    onClick={(e) => {
-                      e.preventDefault()
-                      setShowPrivacyModal(true)
-                    }}
-                    style={{ color: 'var(--primary-color)', textDecoration: 'underline', cursor: 'pointer' }}
+                  <button
+                    type="button"
+                    className="linkButton"
+                    onClick={() => setShowPrivacyModal(true)}
                   >
                     {t('auth.privacyPolicy')}
-                  </span>
+                  </button>
                   {t('auth.privacyAgreeSuffix')}
                 </span>
               </label>
@@ -238,8 +173,8 @@ export default function SignupForm() {
             </button>
           </form>
           {/** ログインリンク */}
-          <p className="signUpButton" onClick={() => router.push('/login')}>
-            {t('auth.loginLink')}
+          <p className="signUpButton">
+            <Link href="/login">{t('auth.loginLink')}</Link>
           </p>
         </div>
       </div>

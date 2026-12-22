@@ -440,6 +440,22 @@ section .wrapper {
 .auth .signUpButton:hover {
   color: var(--primary-dark);
 }
+.auth .signUpButton a {
+  color: inherit;
+}
+.privacyAgree {
+  margin: 1rem 0;
+}
+.privacyAgree label {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  gap: 0.5rem;
+}
+.privacyAgree .linkButton {
+  margin-top: 0;
+  display: inline;
+}
 
 /* toast */
 .toast {

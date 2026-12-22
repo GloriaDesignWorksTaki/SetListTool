@@ -1,12 +1,10 @@
 import { Font } from '@react-pdf/renderer'
+import { logger } from '@/utils/logger'
 
 // フォント登録済みフラグ
 let fontsRegistered = false
 
-/**
- * PDF生成用の日本語フォントを登録
- * 重複登録を防ぐため、一度だけ実行される
- */
+/** PDF生成用の日本語フォントを登録 */
 export const registerFonts = () => {
   if (fontsRegistered) {
     return
@@ -18,17 +16,17 @@ export const registerFonts = () => {
       fonts: [
         {
           src: '/font/ZenKakuGothicNew-Regular.ttf',
-          fontWeight: 'normal'
+          fontWeight: 'normal',
         },
         {
           src: '/font/ZenKakuGothicNew-Bold.ttf',
-          fontWeight: 'bold'
-        }
-      ]
+          fontWeight: 'bold',
+        },
+      ],
     })
     fontsRegistered = true
   } catch (error) {
-    fontsRegistered = true
+    logger.error('PDFフォント登録エラー:', error)
+    throw error
   }
 }
-

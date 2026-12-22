@@ -10,9 +10,10 @@ export type AddSongResult = 'added' | 'duplicate' | 'no_band' | 'error'
 interface UseSongsReturn {
   songs: Song[] // 曲
   loading: boolean // ローディング中
+  loadError: boolean
   addSong: (title: string) => Promise<AddSongResult> // 曲を追加
   updateSong: (id: string, title: string) => Promise<boolean> // 曲を更新
-  deleteSong: (id: string) => Promise<void> // 曲を削除
+  deleteSong: (id: string) => Promise<boolean> // 曲を削除
   refreshSongs: () => Promise<void> // 曲を更新
 }
 
@@ -24,6 +25,7 @@ interface UseSongsReturn {
 export const useSongs = (bandId: string | null): UseSongsReturn => {
   const [songs, setSongs] = useState<Song[]>([]) // 曲
   const [loading, setLoading] = useState(true) // ローディング中
+  const [loadError, setLoadError] = useState(false)
 
   /**
    * 曲をデータベースから読み込む
@@ -32,6 +34,7 @@ export const useSongs = (bandId: string | null): UseSongsReturn => {
   const loadSongsFromDB = useCallback(async () => {
     try {
       setLoading(true)
+      setLoadError(false)
       /** バンドIDがない場合 */
       if (!bandId) {
         setSongs([])
@@ -46,8 +49,7 @@ export const useSongs = (bandId: string | null): UseSongsReturn => {
     } catch (error) {
       /** エラーをログ */
       logger.error('曲の読み込みエラー:', error)
-      /** 曲をクリア */
-      setSongs([])
+      setLoadError(true)
       setLoading(false)
     }
   }, [bandId])
@@ -99,8 +101,6 @@ export const useSongs = (bandId: string | null): UseSongsReturn => {
       /** 曲名がない場合 */
       if (!trimmed) return false
       /** 曲が重複している場合 */
-
-      /** 曲が重複している場合 */
       if (songs.some((song) => song.id !== id && song.title === trimmed)) {
         return false
       }
@@ -134,19 +134,21 @@ export const useSongs = (bandId: string | null): UseSongsReturn => {
    * @returns 曲を削除成功かどうか
    */
   const deleteSong = useCallback(
-    async (id: string) => {
+    async (id: string): Promise<boolean> => {
       /** バンドIDがない場合 */
       if (!bandId) {
         logger.error('バンドIDが見つかりません')
-        return
+        return false
       }
       const previous = songs
       setSongs((prev) => prev.filter((song) => song.id !== id))
       try {
         await songService.delete(id, bandId)
+        return true
       } catch (error) {
         logger.error('曲の削除エラー:', error)
         setSongs(previous)
+        return false
       }
     },
     [bandId, songs]
@@ -159,6 +161,7 @@ export const useSongs = (bandId: string | null): UseSongsReturn => {
   return {
     songs,
     loading,
+    loadError,
     addSong,
     updateSong,
     deleteSong,

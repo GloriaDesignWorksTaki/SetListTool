@@ -5,12 +5,13 @@ import { useLocale } from '@/contexts/LocaleContext'
 
 /** Props for LogoUpload Component */
 interface LogoUploadProps {
-  onLogoUpload: (logoUrl: string) => void //ロゴアップロード処理
+  onLogoSelect: (file: File) => void | Promise<void> //ロゴアップロード処理
+  onLogoRemove: () => void | Promise<void>
   currentLogo?: string //現在のロゴ
 }
 
 /** LogoUpload Component */
-export const LogoUpload: React.FC<LogoUploadProps> = ({ onLogoUpload, currentLogo }) => {
+export const LogoUpload: React.FC<LogoUploadProps> = ({ onLogoSelect, onLogoRemove, currentLogo }) => {
   const { t } = useLocale()
   const [isDragging, setIsDragging] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -33,42 +34,30 @@ export const LogoUpload: React.FC<LogoUploadProps> = ({ onLogoUpload, currentLog
         alert(t('logo.tooLarge'))
         return
       }
-
-      const reader = new FileReader()
-      reader.onload = (e) => {
-        const result = e.target?.result as string
-        setPreviewUrl(result)
-        onLogoUpload(result)
-      }
-      reader.readAsDataURL(file)
+      void onLogoSelect(file)
     } else {
       alert(t('logo.notImage'))
     }
   }
-
   /** ドラッグオーバーした時の処理 */
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault()
     setIsDragging(true)
   }
-
   /** ドラッグリーブした時の処理 */
   const handleDragLeave = (e: React.DragEvent) => {
     e.preventDefault()
     setIsDragging(false)
   }
-
   /** ドロップした時の処理 */
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault()
     setIsDragging(false)
-
     const files = e.dataTransfer.files
     if (files.length > 0) {
       handleFileSelect(files[0])
     }
   }
-
   /** ファイルインプットが変更された時の処理 */
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
@@ -76,16 +65,14 @@ export const LogoUpload: React.FC<LogoUploadProps> = ({ onLogoUpload, currentLog
       handleFileSelect(files[0])
     }
   }
-
   /** クリックした時の処理 */
   const handleClick = () => {
     fileInputRef.current?.click()
   }
-
   /** ロゴを削除した時の処理 */
   const handleRemoveLogo = () => {
     setPreviewUrl(null)
-    onLogoUpload('')
+    void onLogoRemove()
   }
 
   /** Render */
@@ -102,6 +89,14 @@ export const LogoUpload: React.FC<LogoUploadProps> = ({ onLogoUpload, currentLog
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={handleClick}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            handleClick()
+          }
+        }}
+        role="button"
+        tabIndex={0}
       >
         {/** ロゴがある場合 */}
         {previewUrl ? (

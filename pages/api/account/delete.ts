@@ -9,6 +9,8 @@ type DeleteAccountResponse = {
   error?: string
 }
 
+const LOGO_BUCKET = "band-logos"
+
 /**
  * DeleteAccount Component
  * @param req - リクエスト
@@ -24,12 +26,14 @@ export default async function handler(
     res.setHeader("Allow", "DELETE, POST")
     return res.status(405).json({ ok: false, error: "Method not allowed" })
   }
+
   /** セッションの取得 */
   const session = await getServerSession(req, res, authOptions)
   /** セッションがない場合 */
   if (!session?.user?.id) {
     return res.status(401).json({ ok: false, error: "Unauthorized" })
   }
+
   /** ユーザーIDの取得 */
   const userId = session.user.id
   /** 確認の取得 */
@@ -37,83 +41,45 @@ export default async function handler(
   if (confirm !== "DELETE") {
     return res.status(400).json({
       ok: false,
-      error: '確認のため confirm に "DELETE" を送ってください',
+      error: 'confirm must be "DELETE"',
     })
   }
+
   /** エラーの処理 */
   try {
     const admin = getSupabaseAdmin()
-    /** アプリデータの削除 */
-    const { data: bands } = await admin.from("bands").select("id").eq("user_id", userId)
-    const bandIds = (bands ?? []).map((b) => b.id)
-    /** バンドがある場合 */
-    if (bandIds.length > 0) {
-      /** セットリストの削除 */
-      const { error: setlistsError } = await admin
-        .from("setlists")
-        .delete()
-        .in("band_id", bandIds)
-      /** セットリストの削除に失敗した場合 */
-      if (setlistsError) {
-        return res.status(500).json({
-          ok: false,
-          error: `セットリスト削除に失敗しました: ${setlistsError.message}`,
-        })
-      }
-      /** 曲の削除 */
-      const { error: songsError } = await admin
-        .from("songs")
-        .delete()
-        .in("band_id", bandIds)
-      if (songsError) {
-        return res.status(500).json({
-          ok: false,
-          error: `曲削除に失敗しました: ${songsError.message}`,
-        })
-      }
-      /** バンドの削除 */
-      const { error: bandsError } = await admin
-        .from("bands")
-        .delete()
-        .eq("user_id", userId)
-      if (bandsError) {
-        return res.status(500).json({
-          ok: false,
-          error: `バンド削除に失敗しました: ${bandsError.message}`,
-        })
-      }
-    } else {
-      /** セットリストの削除 */
-      const { error: setlistsError } = await admin
-        .from("setlists")
-        .delete()
-        .eq("user_id", userId)
-      if (setlistsError) {
-        return res.status(500).json({
-          ok: false,
-          error: `セットリスト削除に失敗しました: ${setlistsError.message}`,
-        })
-      }
-      /** バンドの削除 */
-      const { error: bandsError } = await admin
-        .from("bands")
-        .delete()
-        .eq("user_id", userId)
-      if (bandsError) {
-        return res.status(500).json({
-          ok: false,
-          error: `バンド削除に失敗しました: ${bandsError.message}`,
-        })
-      }
+
+    const { data: logoFiles } = await admin.storage.from(LOGO_BUCKET).list(userId)
+    const logoPaths = (logoFiles ?? []).map((file) => `${userId}/${file.name}`)
+    if (logoPaths.length > 0) {
+      await admin.storage.from(LOGO_BUCKET).remove(logoPaths)
     }
+
+    // Auth user を先に消す。bands/songs/setlists は FK の ON DELETE CASCADE で落ちる。
     /** ユーザーの削除 */
     const { error: deleteUserError } = await admin.auth.admin.deleteUser(userId)
     if (deleteUserError) {
       return res.status(500).json({
         ok: false,
-        error: `アカウント削除に失敗しました: ${deleteUserError.message}`,
+        error: "Failed to delete account",
       })
     }
+
+    // FK が無い既存環境向けの掃除。失敗してもアカウント自体は消えている。
+    const { data: leftoverBands } = await admin.from("bands").select("id").eq("user_id", userId)
+    const leftoverBandIds = (leftoverBands ?? []).map((band) => band.id)
+    /** バンドがある場合 */
+    if (leftoverBandIds.length > 0) {
+      /** セットリストの削除 */
+      await admin.from("setlists").delete().in("band_id", leftoverBandIds)
+      /** 曲の削除 */
+      await admin.from("songs").delete().in("band_id", leftoverBandIds)
+    }
+    /** セットリストの削除 */
+    await admin.from("setlists").delete().eq("user_id", userId)
+    /** バンドの削除 */
+    await admin.from("bands").delete().eq("user_id", userId)
+
     return res.status(200).json({ ok: true })
   } catch (error) {
     const message = error instanceof Error ? error.message : "unexpected error"

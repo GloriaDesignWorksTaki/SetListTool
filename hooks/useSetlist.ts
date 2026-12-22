@@ -2,9 +2,15 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useSession } from 'next-auth/react'
 import { DragEndEvent } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
-import { SetlistItem } from '@/types'
+import { SetlistItem, Song } from '@/types'
 import { logger } from '@/utils/logger'
 import { setlistService } from '@/services/setlistService'
+import {
+  attachSongIds,
+  removeSongFromSetlistItems,
+  setlistItemsEqual,
+  syncSongTitleById,
+} from '@/utils/setlistSongs'
 
 /** Props for UseSetlistReturn Component */
 interface UseSetlistReturn {
@@ -14,16 +20,19 @@ interface UseSetlistReturn {
   eventTitle: string //イベントタイトル
   loading: boolean //ローディング中かどうか
   persistError: boolean //永続化エラー
+  loadError: boolean
   clearPersistError: () => void //永続化エラーをクリア
   setDate: (value: string) => void //日付を設定
   setVenue: (value: string) => void //会場を設定
   setEventTitle: (value: string) => void //イベントタイトルを設定
-  addSongToSetlist: (song: string) => void //曲を追加
+  addSongToSetlist: (song: { id: string; title: string }) => void //曲を追加
   addMCToSetlist: (mcContent: string) => void //MCを追加
   removeFromSetlist: (id: string) => void //曲を削除
   handleDragEnd: (event: DragEndEvent) => void //ドラッグアンドドロップイベントを処理
   getRemovedItem: (id: string) => SetlistItem | undefined //削除された曲を取得
-  syncSongTitle: (oldTitle: string, newTitle: string) => void //曲のタイトルを同期
+  syncSongTitle: (songId: string, newTitle: string) => void //曲のタイトルを同期
+  syncSongs: (songs: Song[]) => void //ライブラリの曲とセットリストを同期
+  removeSongFromSetlist: (songId: string, title: string, remainingSongs: Song[]) => void //ライブラリ削除をセットリストへ反映
 }
 
 /** セットリストのセッションキー */
@@ -59,26 +68,30 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
   const [eventTitle, setEventTitleState] = useState('')
   const [loading, setLoading] = useState(true)
   const [persistError, setPersistError] = useState(false)
+  const [loadError, setLoadError] = useState(false)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const stateRef = useRef({ setlist, date, venue, eventTitle })
   const dirtyRef = useRef(false)
   const pendingRef = useRef<CachedSetlist | null>(null)
-  /** 古いレスポンスを破棄 */
   const loadSeqRef = useRef(0)
   const bandIdRef = useRef(bandId)
   const userIdRef = useRef(userId)
+
   /** セットリストの状態を更新 */
   useEffect(() => {
     stateRef.current = { setlist, date, venue, eventTitle }
   }, [setlist, date, venue, eventTitle])
+
   /** バンドIDの状態を更新 */
   useEffect(() => {
     bandIdRef.current = bandId
   }, [bandId])
+
   /** ユーザーIDの状態を更新 */
   useEffect(() => {
     userIdRef.current = userId
   }, [userId])
+
   /** セットリストをセッションストレージに保存 */
   const saveToSession = useCallback(
     (payload: CachedSetlist) => {
@@ -91,6 +104,7 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
     },
     [userId]
   )
+
   /** セットリストをデータベースに保存 */
   const writeDb = useCallback(
     async (payload: CachedSetlist, targetBandId: string, targetUserId: string) => {
@@ -107,10 +121,12 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
     },
     []
   )
+
   /** 永続化エラーをクリア */
   const clearPersistError = useCallback(() => {
     setPersistError(false)
   }, [])
+
   /** 保留中のデータベース書き込みを即時実行 */
   const flushPending = useCallback(() => {
     if (saveTimerRef.current) {
@@ -189,8 +205,10 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
   }, [])
 
   const load = useCallback(async () => {
+    /** 古いレスポンスを破棄 */
     const seq = ++loadSeqRef.current
     setLoading(true)
+    setLoadError(false)
 
     if (!userId) {
       dirtyRef.current = false
@@ -200,12 +218,12 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
       return
     }
 
-    // まず session から復元（即応性）— dirty にはしない
     let cached: CachedSetlist | null = null
     try {
       const raw = sessionStorage.getItem(sessionKey(userId))
       if (raw) {
         cached = JSON.parse(raw) as CachedSetlist
+        // まず session から復元（即応性）— dirty にはしない
         applyCache({
           items: Array.isArray(cached.items) ? cached.items : [],
           date: cached.date || '',
@@ -217,48 +235,49 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
       logger.error('セットリスト session 復元エラー:', error)
     }
 
-    // DB があれば上書き（編集中・stale は除く）
     if (bandId) {
-      try {
-        const record = await setlistService.fetchByBandId(bandId)
-        if (seq !== loadSeqRef.current) return
+      const result = await setlistService.fetchByBandId(bandId)
+      if (seq !== loadSeqRef.current) return
 
-        if (dirtyRef.current) {
-          // 取得中にユーザーが編集した → ローカル優先で DB へ flush
-          flushPending()
-        } else if (record) {
-          const next: CachedSetlist = {
-            items: record.items || [],
-            date: record.event_date || '',
-            venue: record.venue || '',
-            eventTitle: record.event_title || '',
-          }
-          applyCache(next)
-          saveToSession(next)
-        } else if (!cached) {
-          applyCache(emptyCache())
-        } else {
-          // DB 空 + session にデータ → 初回同期として書き込み
-          const fromCache: CachedSetlist = {
-            items: Array.isArray(cached.items) ? cached.items : [],
-            date: cached.date || '',
-            venue: cached.venue || '',
-            eventTitle: cached.eventTitle || '',
-          }
-          if (
-            fromCache.items.length > 0 ||
-            fromCache.date ||
-            fromCache.venue ||
-            fromCache.eventTitle
-          ) {
-            dirtyRef.current = true
-            pendingRef.current = fromCache
-            flushPending()
-          }
+      // 取得失敗時は空データ扱いせず、session を DB へ上書きしない
+      if (!result.ok) {
+        setLoadError(true)
+        setLoading(false)
+        return
+      }
+
+      if (dirtyRef.current) {
+        // 取得中にユーザーが編集した → ローカル優先で DB へ flush
+        flushPending()
+      } else if (result.record) {
+        // DB があれば上書き（編集中・stale は除く）
+        const next: CachedSetlist = {
+          items: result.record.items || [],
+          date: result.record.event_date || '',
+          venue: result.record.venue || '',
+          eventTitle: result.record.event_title || '',
         }
-      } catch (error) {
-        if (seq === loadSeqRef.current) {
-          logger.error('セットリスト DB 復元エラー:', error)
+        applyCache(next)
+        saveToSession(next)
+      } else if (!cached) {
+        applyCache(emptyCache())
+      } else {
+        const fromCache: CachedSetlist = {
+          items: Array.isArray(cached.items) ? cached.items : [],
+          date: cached.date || '',
+          venue: cached.venue || '',
+          eventTitle: cached.eventTitle || '',
+        }
+        if (
+          fromCache.items.length > 0 ||
+          fromCache.date ||
+          fromCache.venue ||
+          fromCache.eventTitle
+        ) {
+          // DB 空 + session にデータ → 初回同期として書き込み
+          dirtyRef.current = true
+          pendingRef.current = fromCache
+          flushPending()
         }
       }
     }
@@ -297,91 +316,71 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
     })
   }, [])
 
-  const addSongToSetlist = useCallback(
-    (songToAdd: string) => {
-      setSetlist((prev) => {
-        const newSetlist: SetlistItem[] = [
-          ...prev,
-          {
-            id: `song_${crypto.randomUUID()}`,
-            type: 'song' as const,
-            content: songToAdd,
-            order: prev.filter((item) => item.type === 'song').length + 1,
-          },
-        ]
-        const ordered = recalculateOrder(newSetlist)
-        persist({
-          items: ordered,
-          date: stateRef.current.date,
-          venue: stateRef.current.venue,
-          eventTitle: stateRef.current.eventTitle,
-        })
-        return ordered
-      })
-    },
-    [recalculateOrder, persist]
-  )
-
-  const addMCToSetlist = useCallback(
-    (mcContent: string) => {
-      if (!mcContent.trim()) return
-      setSetlist((prev) => {
-        const newSetlist: SetlistItem[] = [
-          ...prev,
-          {
-            id: `mc_${crypto.randomUUID()}`,
-            type: 'mc' as const,
-            content: mcContent.trim(),
-            order: 0,
-          },
-        ]
-        persist({
-          items: newSetlist,
-          date: stateRef.current.date,
-          venue: stateRef.current.venue,
-          eventTitle: stateRef.current.eventTitle,
-        })
-        return newSetlist
+  const commitSetlist = useCallback(
+    (items: SetlistItem[]) => {
+      setSetlist(items)
+      persist({
+        items,
+        date: stateRef.current.date,
+        venue: stateRef.current.venue,
+        eventTitle: stateRef.current.eventTitle,
       })
     },
     [persist]
   )
 
+  const addSongToSetlist = useCallback(
+    (songToAdd: { id: string; title: string }) => {
+      const prev = stateRef.current.setlist
+      const ordered = recalculateOrder([
+        ...prev,
+        {
+          id: `song_${crypto.randomUUID()}`,
+          type: 'song' as const,
+          content: songToAdd.title,
+          songId: songToAdd.id,
+          order: prev.filter((item) => item.type === 'song').length + 1,
+        },
+      ])
+      commitSetlist(ordered)
+    },
+    [recalculateOrder, commitSetlist]
+  )
+
+  const addMCToSetlist = useCallback(
+    (mcContent: string) => {
+      if (!mcContent.trim()) return
+      commitSetlist([
+        ...stateRef.current.setlist,
+        {
+          id: `mc_${crypto.randomUUID()}`,
+          type: 'mc' as const,
+          content: mcContent.trim(),
+          order: 0,
+        },
+      ])
+    },
+    [commitSetlist]
+  )
+
   const removeFromSetlist = useCallback(
     (id: string) => {
-      setSetlist((prev) => {
-        const updated = recalculateOrder(prev.filter((item) => item.id !== id))
-        persist({
-          items: updated,
-          date: stateRef.current.date,
-          venue: stateRef.current.venue,
-          eventTitle: stateRef.current.eventTitle,
-        })
-        return updated
-      })
+      commitSetlist(recalculateOrder(stateRef.current.setlist.filter((item) => item.id !== id)))
     },
-    [recalculateOrder, persist]
+    [recalculateOrder, commitSetlist]
   )
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       const { active, over } = event
       if (over && active.id !== over.id) {
-        setSetlist((prev) => {
-          const oldIndex = prev.findIndex((item) => item.id === active.id)
-          const newIndex = prev.findIndex((item) => item.id === over.id)
-          const updated = recalculateOrder(arrayMove(prev, oldIndex, newIndex))
-          persist({
-            items: updated,
-            date: stateRef.current.date,
-            venue: stateRef.current.venue,
-            eventTitle: stateRef.current.eventTitle,
-          })
-          return updated
-        })
+        const prev = stateRef.current.setlist
+        const oldIndex = prev.findIndex((item) => item.id === active.id)
+        const newIndex = prev.findIndex((item) => item.id === over.id)
+        commitSetlist(recalculateOrder(arrayMove(prev, oldIndex, newIndex)))
       }
     },
-    [recalculateOrder, persist]
+    [recalculateOrder, commitSetlist]
   )
 
   const getRemovedItem = useCallback(
@@ -390,23 +389,30 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
   )
 
   const syncSongTitle = useCallback(
-    (oldTitle: string, newTitle: string) => {
-      setSetlist((prev) => {
-        const updated = prev.map((item) =>
-          item.type === 'song' && item.content === oldTitle
-            ? { ...item, content: newTitle }
-            : item
-        )
-        persist({
-          items: updated,
-          date: stateRef.current.date,
-          venue: stateRef.current.venue,
-          eventTitle: stateRef.current.eventTitle,
-        })
-        return updated
-      })
+    (songId: string, newTitle: string) => {
+      commitSetlist(syncSongTitleById(stateRef.current.setlist, songId, newTitle))
     },
-    [persist]
+    [commitSetlist]
+  )
+
+  const syncSongs = useCallback(
+    (songs: Song[]) => {
+      const next = attachSongIds(stateRef.current.setlist, songs)
+      if (setlistItemsEqual(stateRef.current.setlist, next)) return
+      commitSetlist(next)
+    },
+    [commitSetlist]
+  )
+
+  const removeSongFromSetlist = useCallback(
+    (songId: string, title: string, remainingSongs: Song[]) => {
+      const next = recalculateOrder(
+        removeSongFromSetlistItems(stateRef.current.setlist, songId, title, remainingSongs)
+      )
+      if (setlistItemsEqual(stateRef.current.setlist, next)) return
+      commitSetlist(next)
+    },
+    [recalculateOrder, commitSetlist]
   )
 
   const setDate = useCallback(
@@ -455,6 +461,7 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
     eventTitle,
     loading,
     persistError,
+    loadError,
     clearPersistError,
     setDate,
     setVenue,
@@ -465,5 +472,7 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
     handleDragEnd,
     getRemovedItem,
     syncSongTitle,
+    syncSongs,
+    removeSongFromSetlist,
   }
 }

@@ -19,12 +19,22 @@ export type SetlistPayload = {
   eventTitle: string
 }
 
+export type SetlistFetchResult =
+  | { ok: true; record: SetlistRecord | null }
+  | { ok: false; error: string }
+
 /**
  * セットリスト永続化サービス（API Route経由）
- * NextAuth セッションで認可し、Service Role で DB 書き込みする
+ * @returns セットリスト永続化サービス
  */
 export const setlistService = {
-  async fetchByBandId(bandId: string): Promise<SetlistRecord | null> {
+  /**
+   * セットリストを取得
+   * @param bandId - バンドID
+   * @returns セットリスト取得結果
+   */
+  async fetchByBandId(bandId: string): Promise<SetlistFetchResult> {
+    /** セットリストを取得 */
     try {
       const response = await fetch(`/api/setlist?bandId=${encodeURIComponent(bandId)}`)
       const data = (await response.json().catch(() => ({}))) as {
@@ -33,31 +43,36 @@ export const setlistService = {
         code?: string
       }
 
-      // テーブル未作成時はローカル保存のみ（コンソールは汚さない）
-      if (data.code === 'missing_table') {
-        return null
-      }
-
       if (!response.ok) {
         logger.error('セットリスト取得失敗:', data)
-        return null
+        return { ok: false, error: data.error || 'fetch failed' }
       }
 
       const record = data.setlist
-      if (!record) return null
+      if (!record) return { ok: true, record: null }
 
       return {
-        ...record,
-        items: Array.isArray(record.items) ? record.items : [],
+        ok: true,
+        record: {
+          ...record,
+          items: Array.isArray(record.items) ? record.items : [],
+        },
       }
     } catch (error) {
       logger.error('セットリスト取得エラー:', error)
-      return null
+      return { ok: false, error: error instanceof Error ? error.message : 'fetch failed' }
     }
   },
 
+  /**
+   * セットリストを保存
+   * @param bandId - バンドID
+   * @param userId - ユーザーID
+   * @param payload - セットリストペイロード
+   * @returns セットリスト保存結果
+   */
   async upsert(bandId: string, userId: string, payload: SetlistPayload): Promise<boolean> {
-    // userId は API 側でも session から検証する
+    /** セットリストを保存 */
     try {
       const response = await fetch('/api/setlist', {
         method: 'PUT',
@@ -71,17 +86,12 @@ export const setlistService = {
           eventTitle: payload.eventTitle,
         }),
       })
-
+      /** セットリストを保存 */
       const data = (await response.json().catch(() => ({}))) as {
         error?: string
         code?: string
       }
-
-      // テーブル未作成時はローカル保存のみ（エラー扱いにしない）
-      if (data.code === 'missing_table') {
-        return true
-      }
-
+      /** セットリストを保存失敗 */
       if (!response.ok) {
         logger.error('セットリスト保存失敗:', {
           status: response.status,
@@ -90,7 +100,7 @@ export const setlistService = {
         })
         return false
       }
-
+      /** セットリストを保存成功 */
       return true
     } catch (error) {
       logger.error('セットリスト保存エラー:', error)

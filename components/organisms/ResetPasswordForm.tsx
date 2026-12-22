@@ -1,21 +1,18 @@
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
+import Link from 'next/link'
 import { supabase } from '@/utils/supabaseClient'
 import { validatePassword, validatePasswordConfirmation } from '@/utils/validation'
+import { Input } from '@/components/atoms/Input'
 import { useLocale } from '@/contexts/LocaleContext'
 
 /** Props for ResetPasswordForm Component */
-interface ResetPasswordFormProps {
-  href: string
-}
-
 /**
  * ResetPasswordForm Component
- * @param href - リンク先
  * @returns ResetPasswordForm Component
  */
-export default function ResetPasswordForm({ href }: ResetPasswordFormProps) {
+export default function ResetPasswordForm() {
   const router = useRouter()
   const { t } = useLocale()
   const [password, setPassword] = useState('')
@@ -182,8 +179,8 @@ export default function ResetPasswordForm({ href }: ResetPasswordFormProps) {
           /** 準備中ではない場合 */
           !preparing && (
             <form onSubmit={handleSubmit}>
-              <input type="password" className="input" placeholder={t('auth.newPassword')} value={password} onChange={(e) => setPassword(e.target.value)} disabled={loading} autoComplete="new-password" />
-              <input type="password" className="input" placeholder={t('auth.newPasswordConfirm')} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={loading} autoComplete="new-password" />
+              <Input type="password" placeholder={t('auth.newPassword')} value={password} onChange={(e) => setPassword(e.target.value)} disabled={loading} autoComplete="new-password" />
+              <Input type="password" placeholder={t('auth.newPasswordConfirm')} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={loading} autoComplete="new-password" />
               <button type="submit" className={`submitButton ${loading ? 'loading' : ''}`} disabled={loading} >
                 <span>{loading ? t('auth.updating') : t('auth.updatePassword')}</span>
               </button>
@@ -192,13 +189,13 @@ export default function ResetPasswordForm({ href }: ResetPasswordFormProps) {
         )}
         {/** 再送信ボタン */}
         {!success && (
-          <p className="signUpButton" onClick={() => router.push('/forgot-password')}>
-            {t('auth.resendReset')}
+          <p className="signUpButton">
+            <Link href="/forgot-password">{t('auth.resendReset')}</Link>
           </p>
         )}
         {/** ログインボタン */}
-        <p className="signUpButton" onClick={() => router.push('/login')}>
-          {t('auth.loginLink')}
+        <p className="signUpButton">
+          <Link href="/login">{t('auth.loginLink')}</Link>
         </p>
       </div>
     </div>

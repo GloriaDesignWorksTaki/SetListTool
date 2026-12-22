@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { useSession } from 'next-auth/react'
+import { useLocale } from '@/contexts/LocaleContext'
 import type {
   AdminBandRow,
   AdminOverviewResponse,
@@ -12,32 +13,34 @@ import type {
 type TabId = 'users' | 'bands'
 
 /**
- * Format Date
- * @param value - 日付
- * @returns 日付
- */
-const formatDate = (value: string | null) => {
-  if (!value) return '-'
-  try {
-    return new Date(value).toLocaleString('ja-JP')
-  } catch {
-    return value
-  }
-}
-
-/**
  * AdminPage Component
  * @returns AdminPage Component
  */
 export default function AdminPage() {
   const router = useRouter()
   const { data: session, status } = useSession()
+  const { t, locale } = useLocale()
   const [tab, setTab] = useState<TabId>('users')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [stats, setStats] = useState<AdminOverviewResponse['stats'] | null>(null)
   const [users, setUsers] = useState<AdminUserRow[]>([])
   const [bands, setBands] = useState<AdminBandRow[]>([])
+
+  /**
+   * Format Date
+   * @param value - 日付
+   * @returns 日付
+   */
+  const formatDate = (value: string | null) => {
+    if (!value) return '-'
+    try {
+      return new Date(value).toLocaleString(locale === 'ja' ? 'ja-JP' : 'en-US')
+    } catch {
+      return value
+    }
+  }
+
   /** ログイン状態の確認 */
   useEffect(() => {
     if (status === 'loading') return
@@ -61,21 +64,20 @@ export default function AdminPage() {
         const data = (await response.json()) as AdminOverviewResponse & { error?: string }
         /** 管理者データの取得に失敗した場合 */
         if (!response.ok) {
-          throw new Error(data.error || '管理者データの取得に失敗しました')
+          throw new Error(data.error || t('admin.loadFailed'))
         }
         setStats(data.stats)
         setUsers(data.users || [])
         setBands(data.bands || [])
       } catch (err) {
-        const message = err instanceof Error ? err.message : '管理者データの取得に失敗しました'
+        const message = err instanceof Error ? err.message : t('admin.loadFailed')
         setError(message)
       } finally {
         setLoading(false)
       }
     }
-    /** 管理者データの取得 */
     void load()
-  }, [session, status, router])
+  }, [session, status, router, t])
 
   /** ローディング中の場合 */
   if (status === 'loading' || (session?.isAdmin && loading && !stats && !error)) {
@@ -83,7 +85,7 @@ export default function AdminPage() {
       <main>
         <section>
           <div className="wrapper">
-            <p>読み込み中...</p>
+            <p>{t('common.loading')}</p>
           </div>
         </section>
       </main>
@@ -97,55 +99,53 @@ export default function AdminPage() {
   return (
     <main>
       <Head>
-        <title>Admin | Setlist Maker</title>
+        <title>{`${t('admin.title')} | Setlist Maker`}</title>
         <meta name="robots" content="noindex,nofollow" />
       </Head>
       <section>
         <div className="wrapper adminPage">
-          <h2 className="adminTitle">Admin</h2>
-          <p className="desc">ユーザーとバンドの一覧（管理者専用）</p>
+          <h2 className="adminTitle">{t('admin.title')}</h2>
+          <p className="desc">{t('admin.description')}</p>
           {error && <div className="errorMessage">{error}</div>}
           {/** 管理者データがある場合 */}
           {stats && (
             <div className="adminStats">
               <div className="adminStatItem">
-                <span className="adminStatLabel">Users</span>
+                <span className="adminStatLabel">{t('admin.users')}</span>
                 <span className="adminStatValue">{stats.userCount}</span>
               </div>
               <div className="adminStatItem">
-                <span className="adminStatLabel">Confirmed</span>
+                <span className="adminStatLabel">{t('admin.confirmed')}</span>
                 <span className="adminStatValue">{stats.confirmedUserCount}</span>
               </div>
               <div className="adminStatItem">
-                <span className="adminStatLabel">Bands</span>
+                <span className="adminStatLabel">{t('admin.bands')}</span>
                 <span className="adminStatValue">{stats.bandCount}</span>
               </div>
             </div>
           )}
-          {/** 管理者データがある場合 */}
           <div className="adminTabs">
-            <button type="button" className={`adminTab ${tab === 'users' ? 'active' : ''}`} onClick={() => setTab('users')} >Users</button>
-            <button type="button" className={`adminTab ${tab === 'bands' ? 'active' : ''}`} onClick={() => setTab('bands')} >Bands</button>
+            <button type="button" className={`adminTab ${tab === 'users' ? 'active' : ''}`} onClick={() => setTab('users')} >{t('admin.users')}</button>
+            <button type="button" className={`adminTab ${tab === 'bands' ? 'active' : ''}`} onClick={() => setTab('bands')} >{t('admin.bands')}</button>
           </div>
           {/** ユーザーの場合 */}
           {tab === 'users' && (
-            /** 管理者データがある場合 */
             <div className="adminTableWrap">
               <table className="adminTable">
                 <thead>
                   <tr>
-                    <th>Email</th>
-                    <th>Band</th>
-                    <th>Confirmed</th>
-                    <th>Created</th>
-                    <th>Last sign in</th>
+                    <th>{t('admin.email')}</th>
+                    <th>{t('admin.band')}</th>
+                    <th>{t('admin.confirmed')}</th>
+                    <th>{t('admin.created')}</th>
+                    <th>{t('admin.lastSignIn')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {/** ユーザーがいない場合 */}
                   {users.length === 0 ? (
                     <tr>
-                      <td colSpan={5}>ユーザーがいません</td>
+                      <td colSpan={5}>{t('admin.emptyUsers')}</td>
                     </tr>
                   ) : (
                     /** ユーザーがいる場合 */
@@ -153,7 +153,7 @@ export default function AdminPage() {
                       <tr key={user.id}>
                         <td>{user.email || '-'}</td>
                         <td>{user.bandName || '-'}</td>
-                        <td>{user.emailConfirmed ? 'Yes' : 'No'}</td>
+                        <td>{user.emailConfirmed ? t('admin.yes') : t('admin.no')}</td>
                         <td>{formatDate(user.createdAt)}</td>
                         <td>{formatDate(user.lastSignInAt)}</td>
                       </tr>
@@ -169,17 +169,17 @@ export default function AdminPage() {
               <table className="adminTable">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Genre</th>
-                    <th>User ID</th>
-                    <th>Created</th>
+                    <th>{t('admin.name')}</th>
+                    <th>{t('admin.genre')}</th>
+                    <th>{t('admin.userId')}</th>
+                    <th>{t('admin.created')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {/** バンドがいない場合 */}
                   {bands.length === 0 ? (
                     <tr>
-                      <td colSpan={4}>バンドがありません</td>
+                      <td colSpan={4}>{t('admin.emptyBands')}</td>
                     </tr>
                   ) : (
                     /** バンドがいる場合 */

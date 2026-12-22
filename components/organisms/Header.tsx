@@ -44,14 +44,20 @@ const Header: React.FC = () => {
         <div className="headerContent">
           <nav>
             <ul>
-              <li><Link href="/">{t('nav.home')}</Link></li>
-              <li><Link href="/settings">{t('nav.settings')}</Link></li>
-              {session?.isAdmin && (
-                <li><Link href="/admin">{t('nav.admin')}</Link></li>
+              {session ? (
+                <>
+                  <li><Link href="/">{t('nav.home')}</Link></li>
+                  <li><Link href="/settings">{t('nav.settings')}</Link></li>
+                  {session.isAdmin && (
+                    <li><Link href="/admin">{t('nav.admin')}</Link></li>
+                  )}
+                  <li>
+                    <Link href="/login" onClick={handleLogoutClick}>{t('nav.logout')}</Link>
+                  </li>
+                </>
+              ) : (
+                <li><Link href="/login">{t('auth.login')}</Link></li>
               )}
-              <li>
-                <Link href="/login" onClick={handleLogoutClick}>{t('nav.logout')}</Link>
-              </li>
             </ul>
           </nav>
           <LangSelect />

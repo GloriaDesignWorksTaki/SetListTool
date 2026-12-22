@@ -6,7 +6,7 @@ import { useLocale } from '@/contexts/LocaleContext'
 
 /** Props for SongInput Component */
 interface SongInputProps {
-  onAddSong: (song: string) => void | Promise<void>
+  onAddSong: (song: string) => boolean | Promise<boolean>
 }
 
 /**
@@ -16,20 +16,26 @@ interface SongInputProps {
  */
 export const SongInput: React.FC<SongInputProps> = ({ onAddSong }) => {
   const [song, setSong] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   const { t } = useLocale()
   /** 曲を追加 */
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (song.trim()) {
-      void onAddSong(song.trim())
-      setSong('')
+    const title = song.trim()
+    if (!title || submitting) return
+    setSubmitting(true)
+    try {
+      const ok = await onAddSong(title)
+      if (ok) setSong('')
+    } finally {
+      setSubmitting(false)
     }
   }
   /** Render */
   return (
-    <form onSubmit={handleSubmit} className="songInput">
-      <Input value={song} onChange={(e) => setSong(e.target.value)} placeholder={t('home.songPlaceholder')} required={true}/>
-      <Button className='submitButton' type="submit" text={t('home.addSong')} icon={<FiPlus />} />
+    <form onSubmit={(e) => void handleSubmit(e)} className="songInput">
+      <Input value={song} onChange={(e) => setSong(e.target.value)} placeholder={t('home.songPlaceholder')} required disabled={submitting} />
+      <Button className="submitButton" type="submit" text={t('home.addSong')} icon={<FiPlus />} disabled={submitting} />
     </form>
   )
 }

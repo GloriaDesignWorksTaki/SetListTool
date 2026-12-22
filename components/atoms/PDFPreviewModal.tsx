@@ -1,5 +1,7 @@
 import React, { useEffect } from 'react'
 import { FiX, FiDownload } from 'react-icons/fi'
+import { useLocale } from '@/contexts/LocaleContext'
+import { logger } from '@/utils/logger'
 
 /** Props for PDFPreviewModal Component */
 interface PDFPreviewModalProps {
@@ -16,6 +18,8 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({
   pdfUrl,
   fileName = 'setlist.pdf',
 }) => {
+  const { t } = useLocale()
+
   /** ESCキーでモーダルを閉じる */
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -42,6 +46,18 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({
     return window.innerWidth <= 1024 || /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
   }
 
+  /** 通常のダウンロード処理 */
+  const downloadPDF = () => {
+    if (!pdfUrl) return
+
+    const link = document.createElement('a')
+    link.href = pdfUrl
+    link.download = fileName
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
+
   /** Web Share APIでシェアシートを表示 */
   const handleShare = async () => {
     if (!pdfUrl) return
@@ -66,7 +82,7 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({
       } catch (error) {
         /** ユーザーがキャンセルした場合などはエラーを無視 */
         if ((error as Error).name !== 'AbortError') {
-          console.error('Share failed:', error)
+          logger.error('Share failed:', error)
           /** エラー時は通常のダウンロードにフォールバック */
           downloadPDF()
         }
@@ -76,17 +92,6 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({
     }
   }
 
-  /** 通常のダウンロード処理 */
-  const downloadPDF = () => {
-    if (!pdfUrl) return
-
-    const link = document.createElement('a')
-    link.href = pdfUrl
-    link.download = fileName
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-  }
   /** モーダルが開いていないかPDFのURLがない場合はnullを返す */
   if (!isOpen || !pdfUrl) return null
 
@@ -99,18 +104,18 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({
       >
         {/* ヘッダー */}
         <div className="pdf-preview-modal-header">
-          <h2 className="pdf-preview-modal-title">PDF Preview</h2>
+          <h2 className="pdf-preview-modal-title">{t('pdf.preview')}</h2>
           <div className="pdf-preview-modal-header-actions">
             <button
               className="pdf-preview-modal-download"
               onClick={(e) => {
                 e.stopPropagation()
-                handleShare()
+                void handleShare()
               }}
-              aria-label="Download">
+              aria-label={t('pdf.download')}>
               <FiDownload size={20} />
             </button>
-          <button className="pdf-preview-modal-close" onClick={onClose} aria-label="Close" >
+          <button className="pdf-preview-modal-close" onClick={onClose} aria-label={t('pdf.close')} >
             <FiX size={24} />
           </button>
           </div>
@@ -118,10 +123,9 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({
 
         {/* PDF表示エリア */}
         <div className="pdf-preview-modal-body">
-          <iframe src={pdfUrl} className="pdf-preview-modal-iframe" title="PDF Preview" />
+          <iframe src={pdfUrl} className="pdf-preview-modal-iframe" title={t('pdf.preview')} />
         </div>
       </div>
     </div>
   )
 }
-

@@ -1,5 +1,4 @@
 import React, { memo, useEffect, useState } from "react"
-import { useSortable } from "@dnd-kit/sortable"
 import { FiTrash2, FiPlus, FiEdit2, FiCheck, FiX } from "react-icons/fi"
 import { Button } from "@/components/atoms/Button"
 import { useLocale } from "@/contexts/LocaleContext"
@@ -10,7 +9,7 @@ type SongCardProps = {
   song: string //曲のタイトル
   onDelete?: (songId: string) => void //削除処理
   onUpdate?: (songId: string, title: string) => Promise<boolean> | boolean //更新
-  onAddToSetlist?: (song: string) => void //セットリストの追加処理
+  onAddToSetlist?: (songId: string, song: string) => void //セットリストの追加処理
   onRemoveFromSetlist?: (song: string) => void //セットリストから除外処理
   isInSetlist?: boolean //セットリストに含まれているかどうか
   buttonLabel: string //ボタンのラベル
@@ -125,7 +124,7 @@ const SongActions = ({
         <Button onClick={() => onDelete(id)} className="songCardDelete secondary" text={t("common.delete")} icon={<FiTrash2 />} />
       )}
       {onAddToSetlist && (
-        <Button onClick={() => onAddToSetlist(song)} className="AddToSetlistButton" text={buttonLabel} icon={<FiPlus />} />
+        <Button onClick={() => onAddToSetlist(id, song)} className="AddToSetlistButton" text={buttonLabel} icon={<FiPlus />} />
       )}
     </div>
   )
@@ -137,11 +136,6 @@ const SongActions = ({
  */
 const SongCard: React.FC<SongCardProps> = memo(
   ({ song, onDelete, onUpdate, onAddToSetlist, isInSetlist, buttonLabel, id, index, showIndex }) => {
-    /** ソート可能なコンポーネントを使用 */
-    const { attributes, listeners, setNodeRef, isDragging } = useSortable({
-      id,
-      disabled: !isInSetlist,
-    })
     /** 編集中かどうか */
     const [editing, setEditing] = useState(false)
     /** 編集中の曲のタイトル */
@@ -185,14 +179,13 @@ const SongCard: React.FC<SongCardProps> = memo(
       "songCard",
       "no-select",
       isInSetlist ? "draggable" : "songCardWithActions",
-      isDragging ? "dragging" : "",
     ]
       .filter(Boolean)
       .join(" ")
 
     /** Render */
     return (
-      <div ref={setNodeRef} {...(isInSetlist ? attributes : {})} {...(isInSetlist ? listeners : {})} className={className} >
+      <div className={className}>
         <SongTitle song={song} editing={editing} draft={draft} saving={saving} showIndex={showIndex} index={index} onDraftChange={setDraft} onSave={() => void saveEdit()} onCancel={cancelEdit} />
         {!isInSetlist && (
           <SongActions song={song} id={id} editing={editing} saving={saving} buttonLabel={buttonLabel} onUpdate={onUpdate} onDelete={onDelete} onAddToSetlist={onAddToSetlist} onStartEdit={startEdit} onSave={() => void saveEdit()} onCancel={cancelEdit} />

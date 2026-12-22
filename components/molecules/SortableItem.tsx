@@ -4,11 +4,12 @@ import SongCard from "@/components/atoms/SongCard";
 import { MCCard } from "@/components/atoms/MCCard";
 import { Button } from "@/components/atoms/Button";
 import { IoMdRemoveCircle } from "react-icons/io";
+import { useLocale } from "@/contexts/LocaleContext";
 
 /** Props for SortableItem Component */
 type SortableItemProps = {
   id: string; //アイテムID
-  onAddToSetlist: (songToAdd: string) => void; //セットリストに追加
+  onAddToSetlist: (songId: string, songToAdd: string) => void; //セットリストに追加
   onRemoveFromSetlist: (id: string) => void; //セットリストから削除
   isInSetlist: boolean; //セットリストに含まれているかどうか
   index: number; //インデックス
@@ -39,6 +40,7 @@ export const SortableItem = ({
   isMC,
   content,
 }: SortableItemProps) => {
+  const { t } = useLocale();
   const {
     attributes,
     listeners,
@@ -68,14 +70,13 @@ export const SortableItem = ({
               type: 'MC',
               title: content,
             }}
-            onRemove={onRemoveFromSetlist}
             isDragging={isDragging}
           />
         ) : (
-          <SongCard id={id} song={content} onDelete={isInSetlist ? undefined : () => onRemoveFromSetlist(id)} onAddToSetlist={isInSetlist ? undefined : onAddToSetlist} buttonLabel={isInSetlist ? "" : "Add Setlist"} index={index} showIndex={false} />
+          <SongCard id={id} song={content} isInSetlist={isInSetlist} onDelete={isInSetlist ? undefined : () => onRemoveFromSetlist(id)} onAddToSetlist={isInSetlist ? undefined : onAddToSetlist} buttonLabel={isInSetlist ? "" : t("home.addToSetlist")} index={index} showIndex={false} />
         )}
       </div>
-      <Button className="RemoveFromSetlistButton secondary" onClick={handleRemove} text="Remove" icon={<IoMdRemoveCircle />} />
+      <Button className="RemoveFromSetlistButton secondary" onClick={handleRemove} text={t("home.remove")} icon={<IoMdRemoveCircle />} />
     </div>
   );
 };
