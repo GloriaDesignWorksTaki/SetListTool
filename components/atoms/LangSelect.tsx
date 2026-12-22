@@ -1,26 +1,25 @@
 import { useLocale } from '@/contexts/LocaleContext'
 import type { Locale } from '@/i18n/types'
 
+/** Props for LangSelect Component */
 type LangSelectProps = {
-  /** auth 画面などヘッダーがないときに右上固定 */
-  floating?: boolean
+  floating?: boolean //フローティングかどうか
 }
 
+/** 言語オプション */
 const OPTIONS: { value: Locale; label: string }[] = [
   { value: 'ja', label: 'JA' },
   { value: 'en', label: 'EN' },
 ]
 
+/** LangSelect Component */
 export const LangSelect = ({ floating = false }: LangSelectProps) => {
   const { locale, setLocale, t } = useLocale()
   const activeIndex = OPTIONS.findIndex((option) => option.value === locale)
 
+  /** Render */
   return (
-    <div
-      className={`langToggle${floating ? ' langToggleFloating' : ''}`}
-      role="group"
-      aria-label={t('lang.label')}
-    >
+    <div className={`langToggle${floating ? ' langToggleFloating' : ''}`} role="group" aria-label={t('lang.label')} >
       <span
         className="langToggleThumb"
         aria-hidden="true"
