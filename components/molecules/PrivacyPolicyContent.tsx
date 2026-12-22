@@ -1,7 +1,7 @@
 import { useLocale } from '@/contexts/LocaleContext'
 
+/** Props for PrivacyPolicyContent Component */
 type PrivacyPolicyContentProps = {
-  /** モーダル用は短く、ページ用は全セクション */
   variant?: 'short' | 'full'
   headingLevel?: 'h2' | 'h3'
   className?: string
@@ -9,6 +9,15 @@ type PrivacyPolicyContentProps = {
   sectionClassName?: string
 }
 
+/**
+ * PrivacyPolicyContent Component
+ * @param variant - モーダル用は短く、ページ用は全セクション
+ * @param headingLevel - 見出しレベル
+ * @param className - クラス名
+ * @param updateDateClassName - 更新日のクラス名
+ * @param sectionClassName - セクションのクラス名
+ * @returns PrivacyPolicyContent Component
+ */
 export const PrivacyPolicyContent = ({
   variant = 'full',
   headingLevel = 'h3',
@@ -19,7 +28,7 @@ export const PrivacyPolicyContent = ({
   const { locale, t } = useLocale()
   const Heading = headingLevel
   const date = new Date().toLocaleDateString(locale === 'ja' ? 'ja-JP' : 'en-US')
-
+  /** Render */
   return (
     <div className={className}>
       <p className={updateDateClassName}>

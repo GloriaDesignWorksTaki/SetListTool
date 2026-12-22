@@ -1,10 +1,20 @@
 import Link from 'next/link'
 import { useLocale } from '@/contexts/LocaleContext'
 
-const Footer: React.FC = () => {
+/** Props for Footer Component */
+interface FooterProps {
+  href: string
+}
+
+/**
+ * Footer Component
+ * @param href - リンク先
+ * @returns Footer Component
+ */
+const Footer: React.FC<FooterProps> = ({ href }) => {
   const { t } = useLocale()
   const year = new Date().getFullYear().toString()
-
+  /** Render */
   return (
     <footer>
       <p className="copy">{t('footer.copy', { year })}</p>

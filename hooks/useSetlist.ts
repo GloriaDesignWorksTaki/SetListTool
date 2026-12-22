@@ -6,35 +6,38 @@ import { SetlistItem } from '@/types'
 import { logger } from '@/utils/logger'
 import { setlistService } from '@/services/setlistService'
 
+/** Props for UseSetlistReturn Component */
 interface UseSetlistReturn {
-  setlist: SetlistItem[]
-  date: string
-  venue: string
-  eventTitle: string
-  loading: boolean
-  /** DB 同期失敗時に true。表示後 clearPersistError で戻す */
-  persistError: boolean
-  clearPersistError: () => void
-  setDate: (value: string) => void
-  setVenue: (value: string) => void
-  setEventTitle: (value: string) => void
-  addSongToSetlist: (song: string) => void
-  addMCToSetlist: (mcContent: string) => void
-  removeFromSetlist: (id: string) => void
-  handleDragEnd: (event: DragEndEvent) => void
-  getRemovedItem: (id: string) => SetlistItem | undefined
-  syncSongTitle: (oldTitle: string, newTitle: string) => void
+  setlist: SetlistItem[] //セットリスト
+  date: string //日付
+  venue: string //会場
+  eventTitle: string //イベントタイトル
+  loading: boolean //ローディング中かどうか
+  persistError: boolean //永続化エラー
+  clearPersistError: () => void //永続化エラーをクリア
+  setDate: (value: string) => void //日付を設定
+  setVenue: (value: string) => void //会場を設定
+  setEventTitle: (value: string) => void //イベントタイトルを設定
+  addSongToSetlist: (song: string) => void //曲を追加
+  addMCToSetlist: (mcContent: string) => void //MCを追加
+  removeFromSetlist: (id: string) => void //曲を削除
+  handleDragEnd: (event: DragEndEvent) => void //ドラッグアンドドロップイベントを処理
+  getRemovedItem: (id: string) => SetlistItem | undefined //削除された曲を取得
+  syncSongTitle: (oldTitle: string, newTitle: string) => void //曲のタイトルを同期
 }
 
+/** セットリストのセッションキー */
 const sessionKey = (userId: string) => `setlist_v2_${userId}`
 
+/** Props for CachedSetlist Component */
 type CachedSetlist = {
-  items: SetlistItem[]
-  date: string
-  venue: string
-  eventTitle: string
+  items: SetlistItem[] //セットリスト
+  date: string //日付
+  venue: string //会場
+  eventTitle: string //イベントタイトル
 }
 
+/** 空のセットリスト */
 const emptyCache = (): CachedSetlist => ({
   items: [],
   date: '',
@@ -43,7 +46,9 @@ const emptyCache = (): CachedSetlist => ({
 })
 
 /**
- * セットリスト管理（DB永続 + sessionStorage フォールバック）
+ * セットリスト管理
+ * @param bandId - バンドID
+ * @returns セットリスト
  */
 export const useSetlist = (bandId: string | null): UseSetlistReturn => {
   const { data: session } = useSession()
@@ -56,27 +61,25 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
   const [persistError, setPersistError] = useState(false)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const stateRef = useRef({ setlist, date, venue, eventTitle })
-  /** ユーザー編集中は in-flight load による上書きを防ぐ */
   const dirtyRef = useRef(false)
-  /** debounce 中の最新 payload */
   const pendingRef = useRef<CachedSetlist | null>(null)
-  /** load 世代（stale response 破棄） */
+  /** 古いレスポンスを破棄 */
   const loadSeqRef = useRef(0)
   const bandIdRef = useRef(bandId)
   const userIdRef = useRef(userId)
-
+  /** セットリストの状態を更新 */
   useEffect(() => {
     stateRef.current = { setlist, date, venue, eventTitle }
   }, [setlist, date, venue, eventTitle])
-
+  /** バンドIDの状態を更新 */
   useEffect(() => {
     bandIdRef.current = bandId
   }, [bandId])
-
+  /** ユーザーIDの状態を更新 */
   useEffect(() => {
     userIdRef.current = userId
   }, [userId])
-
+  /** セットリストをセッションストレージに保存 */
   const saveToSession = useCallback(
     (payload: CachedSetlist) => {
       if (!userId || typeof window === 'undefined') return
@@ -88,7 +91,7 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
     },
     [userId]
   )
-
+  /** セットリストをデータベースに保存 */
   const writeDb = useCallback(
     async (payload: CachedSetlist, targetBandId: string, targetUserId: string) => {
       const ok = await setlistService.upsert(targetBandId, targetUserId, {
@@ -104,21 +107,20 @@ export const useSetlist = (bandId: string | null): UseSetlistReturn => {
     },
     []
   )
-
+  /** 永続化エラーをクリア */
   const clearPersistError = useCallback(() => {
     setPersistError(false)
   }, [])
-
-  /** debounce タイマーを止め、保留中の DB 書き込みを即時実行 */
+  /** 保留中のデータベース書き込みを即時実行 */
   const flushPending = useCallback(() => {
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current)
       saveTimerRef.current = null
     }
-
+    /** 保留中のペイロード */
     const payload = pendingRef.current
     if (!payload) return
-
+    /** バンドID */
     const targetBandId = bandIdRef.current
     const targetUserId = userIdRef.current
     pendingRef.current = null

@@ -143,7 +143,6 @@ const en = {
   'privacy.s9.title': '9. Changes to This Policy',
   'privacy.s9.body':
     'This policy may be updated as needed. We will announce material changes on the Service.',
-  'privacy.backToSignup': 'Back to sign up',
 
   'common.loading': 'Loading...',
   'common.save': 'Save',
@@ -370,7 +369,6 @@ const ja: Record<MessageKey, string> = {
   'privacy.s9.title': '9. プライバシーポリシーの変更',
   'privacy.s9.body':
     '本ポリシーは必要に応じて変更される場合があります。重要な変更がある場合は、当サービス上で告知します。',
-  'privacy.backToSignup': 'サインアップページに戻る',
 
   'common.loading': '読み込み中...',
   'common.save': '保存',

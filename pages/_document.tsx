@@ -1,9 +1,11 @@
 import Document, { Html, Head, Main, NextScript } from 'next/document';
 
-// propsの型
+/** Props for AppDocument Component */
 type Props = {}
 
+/** AppDocument Component */
 class AppDocument extends Document<Props> {
+  /** Render */
   render() {
     return (
       <Html lang="ja">

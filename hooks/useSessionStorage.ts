@@ -3,34 +3,30 @@ import { useSession } from 'next-auth/react'
 import { logger } from '@/utils/logger'
 
 /**
- * セッションストレージを管理するカスタムフック
- * 
+ * セッションストレージを管理する
  * @param key - ストレージのキー（ユーザーIDが自動的に付与される）
  * @param initialValue - 初期値
  * @returns 値、設定関数、削除関数
  */
 export const useSessionStorage = <T>(
-  key: string,
-  initialValue: T
+  key: string, //ストレージのキー（ユーザーIDが自動的に付与される）
+  initialValue: T //初期値
 ): [T, (value: T | ((val: T) => T)) => void, () => void] => {
   const { data: session } = useSession()
-  
-  // 初期値の参照を保持（配列やオブジェクトの場合の無限ループを防ぐ）
+  /** 初期値の参照を保持 */
   const initialValueRef = useRef(initialValue)
-  
-  // ストレージキーを生成（ユーザーIDを含む）
+  /** ストレージキーを生成 */
   const storageKey = session?.user?.id ? `${key}_${session.user.id}` : null
-
-  // 初期値をセッションストレージから読み込む
+  /** 初期値をセッションストレージから読み込む */
   const [storedValue, setStoredValue] = useState<T>(() => {
     if (typeof window === 'undefined') {
       return initialValue
     }
-    
+    /** ストレージキーがない場合 */
     if (!storageKey) {
       return initialValue
     }
-
+    /** セッションストレージから読み込む */
     try {
       const item = sessionStorage.getItem(storageKey)
       if (item) {
@@ -39,7 +35,6 @@ export const useSessionStorage = <T>(
     } catch (error) {
       logger.error(`セッションストレージ初期読み込みエラー (${storageKey}):`, error)
     }
-    
     return initialValue
   })
 

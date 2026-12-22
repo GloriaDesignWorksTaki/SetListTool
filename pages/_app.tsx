@@ -10,6 +10,7 @@ import { SupabaseAuthProvider } from "@/contexts/SupabaseAuthContext";
 import { LocaleProvider } from "@/contexts/LocaleContext";
 import { LangSelect } from "@/components/atoms/LangSelect";
 
+/** App Component */
 const App = ({ Component, pageProps }: AppProps) => {
   const router = useRouter();
   const isAuthPage =
@@ -18,12 +19,12 @@ const App = ({ Component, pageProps }: AppProps) => {
     router.pathname === '/forgot-password' ||
     router.pathname === '/reset-password';
 
+  /** Render */
   return (
     <SessionProvider
-      session={pageProps.session}
-      // Supabase access token の典型的な寿命（1h）より少し短く。jwt コールバックで refresh
-      refetchInterval={45 * 60}
-      refetchOnWindowFocus={false}
+      session={pageProps.session} //セッション
+      refetchInterval={45 * 60} //リフェッチインターバル
+      refetchOnWindowFocus={false} //ウィンドウフォーカス時にリフェッチ
     >
       <LocaleProvider>
         <SupabaseAuthProvider>

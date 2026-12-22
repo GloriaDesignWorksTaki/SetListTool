@@ -8,8 +8,14 @@ import type {
   AdminUserRow,
 } from '@/pages/api/admin/overview'
 
+/** Props for AdminPage Component */
 type TabId = 'users' | 'bands'
 
+/**
+ * Format Date
+ * @param value - 日付
+ * @returns 日付
+ */
 const formatDate = (value: string | null) => {
   if (!value) return '-'
   try {
@@ -19,6 +25,10 @@ const formatDate = (value: string | null) => {
   }
 }
 
+/**
+ * AdminPage Component
+ * @returns AdminPage Component
+ */
 export default function AdminPage() {
   const router = useRouter()
   const { data: session, status } = useSession()
@@ -28,26 +38,28 @@ export default function AdminPage() {
   const [stats, setStats] = useState<AdminOverviewResponse['stats'] | null>(null)
   const [users, setUsers] = useState<AdminUserRow[]>([])
   const [bands, setBands] = useState<AdminBandRow[]>([])
-
+  /** ログイン状態の確認 */
   useEffect(() => {
     if (status === 'loading') return
-
+    /** セッションがない場合 */
     if (!session) {
       router.replace('/login')
       return
     }
-
+    /** 管理者権限がない場合 */
     if (!session.isAdmin) {
       router.replace('/')
       return
     }
-
+    /** 管理者データの取得 */
     const load = async () => {
       setLoading(true)
       setError('')
       try {
+        /** 管理者データの取得 */
         const response = await fetch('/api/admin/overview')
         const data = (await response.json()) as AdminOverviewResponse & { error?: string }
+        /** 管理者データの取得に失敗した場合 */
         if (!response.ok) {
           throw new Error(data.error || '管理者データの取得に失敗しました')
         }
@@ -61,10 +73,11 @@ export default function AdminPage() {
         setLoading(false)
       }
     }
-
+    /** 管理者データの取得 */
     void load()
   }, [session, status, router])
 
+  /** ローディング中の場合 */
   if (status === 'loading' || (session?.isAdmin && loading && !stats && !error)) {
     return (
       <main>
@@ -76,11 +89,11 @@ export default function AdminPage() {
       </main>
     )
   }
-
+  /** 管理者権限がない場合 */
   if (!session?.isAdmin) {
     return null
   }
-
+  /** Render */
   return (
     <main>
       <Head>
@@ -91,9 +104,8 @@ export default function AdminPage() {
         <div className="wrapper adminPage">
           <h2 className="adminTitle">Admin</h2>
           <p className="desc">ユーザーとバンドの一覧（管理者専用）</p>
-
           {error && <div className="errorMessage">{error}</div>}
-
+          {/** 管理者データがある場合 */}
           {stats && (
             <div className="adminStats">
               <div className="adminStatItem">
@@ -110,25 +122,14 @@ export default function AdminPage() {
               </div>
             </div>
           )}
-
+          {/** 管理者データがある場合 */}
           <div className="adminTabs">
-            <button
-              type="button"
-              className={`adminTab ${tab === 'users' ? 'active' : ''}`}
-              onClick={() => setTab('users')}
-            >
-              Users
-            </button>
-            <button
-              type="button"
-              className={`adminTab ${tab === 'bands' ? 'active' : ''}`}
-              onClick={() => setTab('bands')}
-            >
-              Bands
-            </button>
+            <button type="button" className={`adminTab ${tab === 'users' ? 'active' : ''}`} onClick={() => setTab('users')} >Users</button>
+            <button type="button" className={`adminTab ${tab === 'bands' ? 'active' : ''}`} onClick={() => setTab('bands')} >Bands</button>
           </div>
-
+          {/** ユーザーの場合 */}
           {tab === 'users' && (
+            /** 管理者データがある場合 */
             <div className="adminTableWrap">
               <table className="adminTable">
                 <thead>
@@ -141,11 +142,13 @@ export default function AdminPage() {
                   </tr>
                 </thead>
                 <tbody>
+                  {/** ユーザーがいない場合 */}
                   {users.length === 0 ? (
                     <tr>
                       <td colSpan={5}>ユーザーがいません</td>
                     </tr>
                   ) : (
+                    /** ユーザーがいる場合 */
                     users.map((user) => (
                       <tr key={user.id}>
                         <td>{user.email || '-'}</td>
@@ -160,7 +163,7 @@ export default function AdminPage() {
               </table>
             </div>
           )}
-
+          {/** バンドの場合 */}
           {tab === 'bands' && (
             <div className="adminTableWrap">
               <table className="adminTable">
@@ -173,11 +176,13 @@ export default function AdminPage() {
                   </tr>
                 </thead>
                 <tbody>
+                  {/** バンドがいない場合 */}
                   {bands.length === 0 ? (
                     <tr>
                       <td colSpan={4}>バンドがありません</td>
                     </tr>
                   ) : (
+                    /** バンドがいる場合 */
                     bands.map((band) => (
                       <tr key={band.id}>
                         <td>{band.name}</td>

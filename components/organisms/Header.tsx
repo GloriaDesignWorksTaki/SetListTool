@@ -8,6 +8,10 @@ import { LangSelect } from '@/components/atoms/LangSelect'
 import { Modal } from '@/components/atoms/Modal'
 import { useLocale } from '@/contexts/LocaleContext'
 
+/**
+ * Header Component
+ * @returns Header Component
+ */
 const Header: React.FC = () => {
   const router = useRouter()
   const { data: session } = useSession()
@@ -15,12 +19,12 @@ const Header: React.FC = () => {
   const { t } = useLocale()
   const [logoutOpen, setLogoutOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
-
+  /** ログアウトクリック */
   const handleLogoutClick = (e: React.MouseEvent) => {
     e.preventDefault()
     setLogoutOpen(true)
   }
-
+  /** ログアウト確認 */
   const handleLogoutConfirm = async () => {
     setLoggingOut(true)
     try {
@@ -31,7 +35,7 @@ const Header: React.FC = () => {
       setLoggingOut(false)
     }
   }
-
+  /** Render */
   return (
     <>
       <header>
@@ -54,28 +58,14 @@ const Header: React.FC = () => {
           {!loading && ( <div className="bandName">{bandName}</div> )}
         </div>
       </header>
-
-      <Modal
-        isOpen={logoutOpen}
-        onClose={() => !loggingOut && setLogoutOpen(false)}
-        title={t('nav.logout')}
-      >
+      {/** ログアウトモーダル */}
+      <Modal isOpen={logoutOpen} onClose={() => !loggingOut && setLogoutOpen(false)} title={t('nav.logout')} >
         <p>{t('nav.logoutConfirm')}</p>
         <div className="logoutModalActions">
-          <button
-            type="button"
-            className="submitButton secondary"
-            onClick={() => setLogoutOpen(false)}
-            disabled={loggingOut}
-          >
+          <button type="button" className="submitButton secondary" onClick={() => setLogoutOpen(false)} disabled={loggingOut} >
             {t('common.cancel')}
           </button>
-          <button
-            type="button"
-            className={`submitButton ${loggingOut ? 'loading' : ''}`}
-            onClick={() => void handleLogoutConfirm()}
-            disabled={loggingOut}
-          >
+          <button type="button" className={`submitButton ${loggingOut ? 'loading' : ''}`} onClick={() => void handleLogoutConfirm()} disabled={loggingOut} >
             <span>{loggingOut ? t('auth.processing') : t('nav.logoutConfirmAction')}</span>
           </button>
         </div>
